@@ -27,7 +27,7 @@ from .environment import DetectionFailed, cache_root, detect, ensure
 from . import sandbox as sandboxing
 from .models import ProviderError, Usage, connect, price_of
 from .repos import repo_arg
-from .validate import (git, link_node_modules, passing, run, source_roots,
+from .validate import (git, grade, link_node_modules, passing, results_for, run, source_roots,
                        tail, verbose_form, wrap)
 
 SYSTEM = """You are fixing a bug in a real codebase.
@@ -99,6 +99,7 @@ class Attempt:
     sandbox: str = ""  # external agents: "sandbox-exec", "bwrap" or "none" (#57)
     tests_committed: bool = False  # the task's tests arrived as a commit, not as uncommitted changes
     difficulty: str = ""  # the task's tier, easy | medium | hard (mine.difficulty)
+    renamed_tests: list[str] = field(default_factory=list)  # passed under a new test ID; not counted as broken
     broke_pass_to_pass: int = 0
     fail_to_pass_passed: bool = False  # would a FAIL_TO_PASS-only harness call this solved?
     p2p_scope: str = "file"
@@ -188,6 +189,7 @@ class Workspace:
         # afterwards: editing the test is failing the task, however it happened.
         self.test_fingerprint = self._fingerprint_tests()
         self.last_fail_to_pass_met = False
+        self.last_renamed: list[str] = []
 
     def _isolated_checkout(self) -> None:
         """A repository holding the parent commit and nothing after it.
@@ -278,7 +280,6 @@ class Workspace:
         verbose = wrap(verbose_form(command, language), self.task.get("env_cmd"))
         budget = self.timeout * (3 if self.task.get("p2p_scope") == "full" else 1)
         result = run(verbose, self.tree, budget, self.venv, self.env)
-        now = passing(result.output, language)
 
         f2p = self.task.get("fail_to_pass") or []
         p2p = self.task.get("pass_to_pass") or []
@@ -286,8 +287,8 @@ class Workspace:
             # Task validated before F2P was recorded; fall back to exit status.
             return result.passed, 0, result.output
 
-        broken = [t for t in p2p if t not in now]
-        target_met = all(t in now for t in f2p)
+        target_met, broken, renamed = grade(results_for(result.output, language), f2p, p2p)
+        self.last_renamed = renamed
         self.last_fail_to_pass_met = target_met
         solved = target_met and not broken
         return solved, len(broken), result.output
@@ -474,6 +475,7 @@ def finish(record: Attempt, ws: "Workspace", started: float,
         solved, broken, _ = ws.score()
         record.solved = solved or solved_already
         record.broke_pass_to_pass = broken
+        record.renamed_tests = ws.last_renamed
         record.fail_to_pass_passed = ws.last_fail_to_pass_met
         tampered = ws.tests_were_modified()
         if tampered:

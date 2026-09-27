@@ -280,10 +280,55 @@ def test_outcomes(output: str) -> dict[str, str]:
     return found or unittest_outcomes(output)
 
 
-def passing(output: str, language: str = "python") -> set[str]:
+PASSING = ("PASSED", "XFAIL")
+
+
+def results_for(output: str, language: str = "python") -> dict[str, str]:
+    """Every test's outcome, named the way FAIL_TO_PASS and PASS_TO_PASS are."""
     parser = {"go": go_outcomes, "javascript": js_outcomes, "rust": rust_outcomes}.get(language, test_outcomes)
-    outcomes = parser(output)
-    return {n for n, st in outcomes.items() if st in ("PASSED", "XFAIL")}
+    return parser(output)
+
+
+def passing(output: str, language: str = "python") -> set[str]:
+    return {n for n, st in results_for(output, language).items() if st in PASSING}
+
+
+def grade(results: dict[str, str], f2p: list[str], p2p: list[str]) -> tuple[bool, list[str], list[str]]:
+    """(target met, PASS_TO_PASS tests broken, tests that passed under a new name).
+
+    A test is broken if it now fails or errors, or if it vanished. The one
+    exception is a parametrized test whose name changed while it still
+    passed: some suites build test IDs from runtime values, e.g. click's
+    `test_attr_deprecated[click-__version__-<installed version>]`, and the
+    installed version is a property of the environment, not of the agent's
+    patch. Matching on exact names counted that as collateral damage. So a
+    missing `test[a]` is excused when an unexpected `test[b]` from the same
+    function passed; each such new name excuses one missing one.
+    """
+    expected = set(f2p) | set(p2p)
+    spare: dict[str, int] = {}
+    for name, status in results.items():
+        if status in PASSING and name not in expected and "[" in name:
+            base = name.split("[", 1)[0]
+            spare[base] = spare.get(base, 0) + 1
+
+    renamed: list[str] = []
+
+    def still_passes(name: str) -> bool:
+        status = results.get(name)
+        if status in PASSING:
+            return True
+        if status is None and "[" in name:
+            base = name.split("[", 1)[0]
+            if spare.get(base):
+                spare[base] -= 1
+                renamed.append(name)
+                return True
+        return False
+
+    target_met = all([still_passes(t) for t in f2p])
+    broken = [t for t in p2p if not still_passes(t)]
+    return target_met, broken, renamed
 
 
 def verbose_form(cmd: str, language: str) -> str:
