@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Check one change to your coding agent, in one command.
+
+    groundhog ab ~/src/myrepo --agent claude-code \\
+        --before "--model claude-sonnet-5" --after "--model claude-haiku-4-5"
+
+Runs the same real tasks from your history with the agent as it is and as
+you are about to change it, then says what got better, what got worse and
+what broke. The tasks come from .groundhog/<repo>/tasks.jsonl if `bench`
+already made them; otherwise they are mined and validated first.
+
+The two setups take turns task by task, alternating which goes first, so
+neither gets a quieter machine or a later hour. Run it again to resume.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+from .bench import count, step
+from .repos import repo_arg
+
+BOLD, DIM, GREEN, RED, RESET = "\033[1m", "\033[2m", "\033[32m", "\033[31m", "\033[0m"
+
+
+def say(msg: str = "") -> None:
+    print(msg, file=sys.stderr)
+
+
+def label_for(flags: str, fallback: str) -> str:
+    """A short name for one side, from what differs: `--model X` names it X."""
+    words = shlex.split(flags) if flags else []
+    for i, word in enumerate(words):
+        if word in ("--model", "-m") and i + 1 < len(words):
+            return clean(words[i + 1])
+        if word.startswith("--model="):
+            return clean(word.split("=", 1)[1])
+    return fallback
+
+
+def clean(label: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", label).strip("-") or "arm"
+
+
+def arm_commands(cfg: argparse.Namespace) -> tuple[str, str]:
+    """The full agent command for each side."""
+    if cfg.before_cmd and cfg.after_cmd:
+        return cfg.before_cmd, cfg.after_cmd
+    if cfg.agent:
+        from .agents import preset
+        base = preset(cfg.agent).command
+    elif cfg.agent_cmd:
+        base = cfg.agent_cmd
+    else:
+        raise SystemExit("ab needs --agent or --agent-cmd (with --before/--after), "
+                         "or both --before-cmd and --after-cmd")
+    before = cfg.before_cmd or f"{base} {cfg.before or ''}".strip()
+    after = cfg.after_cmd or f"{base} {cfg.after or ''}".strip()
+    return before, after
+
+
+def order(index: int, a: str, b: str) -> tuple[str, str]:
+    """Which side goes first on the index-th task: alternate."""
+    return (a, b) if index % 2 == 0 else (b, a)
+
+
+def outcome(path: Path, task_id: str, label: str) -> dict | None:
+    if not path.exists():
+        return None
+    for line in path.read_text().splitlines():
+        if line.strip():
+            record = json.loads(line)
+            if record["task_id"] == task_id and record["model"] == label:
+                return record
+    return None
+
+
+def mark(record: dict | None, colour: bool) -> str:
+    g, r, d, x = (GREEN, RED, DIM, RESET) if colour else ("", "", "", "")
+    if record is None:
+        return f"{d}{'-':<6}{x}"
+    return f"{g}{'solved':<6}{x}" if record["solved"] else f"{r}{'failed':<6}{x}"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("repo", type=repo_arg, help="path or URL")
+    which = ap.add_mutually_exclusive_group()
+    which.add_argument("--agent", help="a preset external agent, e.g. claude-code")
+    which.add_argument("--agent-cmd", help="any agent command; --before/--after are appended to it")
+    ap.add_argument("--before", default="", help="flags added to the agent command for the current setup")
+    ap.add_argument("--after", default="", help="flags added to the agent command for the changed setup")
+    ap.add_argument("--before-cmd", help="the whole command for the current setup, instead of --before")
+    ap.add_argument("--after-cmd", help="the whole command for the changed setup, instead of --after")
+    ap.add_argument("--labels", help="names for the two setups, e.g. sonnet,haiku")
+    ap.add_argument("--limit", type=int, default=0, help="use only the first N tasks (0 for all)")
+    ap.add_argument("--repeats", type=int, default=1, help="attempts per task per setup")
+    ap.add_argument("--since", default="12 months ago", help="how far back to mine, if there are no tasks yet")
+    ap.add_argument("--stability", type=int, default=2)
+    ap.add_argument("--timeout", type=int, default=300, help="seconds for each test run")
+    ap.add_argument("--agent-timeout", type=int, default=900, help="seconds the agent may run per task")
+    ap.add_argument("--sandbox", choices=("auto", "required", "off"), default="auto")
+    ap.add_argument("--sandbox-deny", type=Path, action="append", default=[], metavar="PATH")
+    ap.add_argument("--commit-tests", action="store_true",
+                    help="give the agent the task's tests as a commit, not as uncommitted changes")
+    ap.add_argument("--tasks", type=Path, help="default .groundhog/<repo>/tasks.jsonl")
+    ap.add_argument("--out-dir", type=Path, help="default .groundhog/<repo>/ab/<before>-vs-<after>/")
+    ap.add_argument("--fail-on-regression", action="store_true",
+                    help="exit 1 if the changed setup is clearly worse (for CI)")
+    ap.add_argument("--no-color", action="store_true")
+    cfg = ap.parse_args()
+
+    import os
+    colour = not cfg.no_color and sys.stderr.isatty() and not os.environ.get("NO_COLOR")
+    b, d, x = (BOLD, DIM, RESET) if colour else ("", "", "")
+
+    before_cmd, after_cmd = arm_commands(cfg)
+    if before_cmd == after_cmd:
+        say("the two setups are identical; pass different --before and --after")
+        return 2
+    if cfg.labels:
+        parts = [clean(p) for p in cfg.labels.split(",")]
+        if len(parts) != 2:
+            say("--labels takes two names, e.g. --labels sonnet,haiku")
+            return 2
+        a, z = parts
+    else:
+        a, z = label_for(cfg.before, "before"), label_for(cfg.after, "after")
+    if a == z:
+        a, z = f"{a}-before", f"{z}-after"
+
+    home = Path(".groundhog") / cfg.repo.name
+    tasks_path = cfg.tasks or home / "tasks.jsonl"
+    py = [sys.executable, "-m", "groundhog"]
+
+    if not count(tasks_path):
+        home.mkdir(parents=True, exist_ok=True)
+        candidates = home / "candidates.jsonl"
+        say(f"{b}No tasks yet for {cfg.repo.name}; building them from its history first.{x}")
+        code = step("1. Find commits that changed code and tests together",
+                    [*py, "mine", str(cfg.repo), "--since", cfg.since, "--out", str(candidates)], colour)
+        if code or not count(candidates):
+            say('\nnothing to validate. Try a wider window: --since "3 years ago"')
+            return code or 1
+        code = step("2. Keep the ones whose tests fail without the fix and pass with it",
+                    [*py, "validate", str(cfg.repo), "--candidates", str(candidates), "--out", str(tasks_path),
+                     "--stability", str(cfg.stability), "--timeout", str(cfg.timeout)], colour)
+        if code or not count(tasks_path):
+            say("\nno task survived validation; see the reasons above")
+            return code or 1
+
+    tasks = [json.loads(l) for l in tasks_path.read_text().splitlines() if l.strip()]
+    if cfg.limit:
+        tasks = tasks[: cfg.limit]
+
+    out = cfg.out_dir or home / "ab" / f"{a}-vs-{z}"
+    (out / "tasks").mkdir(parents=True, exist_ok=True)
+    (out / "logs").mkdir(exist_ok=True)
+    (out / "setups.json").write_text(json.dumps(
+        {a: before_cmd, z: after_cmd, "tasks": str(tasks_path), "commit_tests": cfg.commit_tests}, indent=2))
+    results = {a: out / f"{a}.jsonl", z: out / f"{z}.jsonl"}
+    commands = {a: before_cmd, z: after_cmd}
+
+    width = max(len(a), len(z)) + 2
+    say(f"\n{b}Same {len(tasks)} tasks, two setups{x}")
+    say(f"  {a:<{width}}{d}{before_cmd}{x}")
+    say(f"  {z:<{width}}{d}{after_cmd}{x}\n")
+
+    common = ["--repeats", str(cfg.repeats), "--timeout", str(cfg.timeout),
+              "--agent-timeout", str(cfg.agent_timeout), "--sandbox", cfg.sandbox, "--resume"]
+    for path in cfg.sandbox_deny:
+        common += ["--sandbox-deny", str(path)]
+    if cfg.commit_tests:
+        common.append("--commit-tests")
+
+    # run's own warning would land in the per-arm logs; say it once, here.
+    from . import sandbox as sandboxing
+    if cfg.sandbox == "off":
+        say(sandboxing.unsandboxed_warning("--sandbox off"))
+    elif sandboxing.available() is None and cfg.sandbox == "auto":
+        say(sandboxing.unsandboxed_warning("none available on this machine"))
+
+    for index, task in enumerate(tasks):
+        single = out / "tasks" / f"{task['sha'][:12]}.jsonl"
+        single.write_text(json.dumps(task) + "\n")
+        for label in order(index, a, z):
+            log = out / "logs" / f"{label}.log"
+            with log.open("a") as handle:
+                code = subprocess.run(
+                    [*py, "run", str(cfg.repo), "--tasks", str(single), "--out", str(results[label]),
+                     "--models", label, "--agent-cmd", commands[label], *common],
+                    stdin=subprocess.DEVNULL, stdout=handle, stderr=handle).returncode
+            if code:
+                say(f"\n{label} could not run; the end of {log}:")
+                say("\n".join(log.read_text().splitlines()[-12:]))
+                return code
+        task_id = task["sha"][:12]
+        say(f"  [{index + 1}/{len(tasks)}] {task['subject'][:44]:<46}"
+            f"{a} {mark(outcome(results[a], task_id, a), colour)}  "
+            f"{z} {mark(outcome(results[z], task_id, z), colour)}")
+
+    from .compare import flips, load, plain_verdict
+    from .stats import mcnemar
+    before_records, after_records = load(results[a]), load(results[z])
+    result = mcnemar(before_records, after_records)
+    lost, won = flips(before_records, after_records)
+    say(f"\n{b}Verdict{x}")
+    for line in plain_verdict(result, lost, won, a, z, before_records, after_records):
+        say(f"  {line}")
+
+    compare_cmd = [*py, "compare", str(results[a]), str(results[z]), "--label-a", a, "--label-b", z,
+                   "--json", str(out / "compare.json"), "--no-color"]
+    if cfg.fail_on_regression:
+        compare_cmd.append("--fail-on-regression")
+    detail = subprocess.run(compare_cmd, capture_output=True, text=True)
+    (out / "compare.txt").write_text(detail.stdout)
+    say(f"\n{d}The numbers behind it: {out / 'compare.txt'}. Patches: {out / 'patches'}/{x}")
+    return detail.returncode
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

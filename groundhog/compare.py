@@ -104,6 +104,39 @@ def flips(a: list[dict], b: list[dict]) -> tuple[list[tuple[str, str]], list[tup
     return lost, won
 
 
+def plain_verdict(result, lost: list[tuple[str, str]], won: list[tuple[str, str]],
+                  label_a: str, label_b: str, a: list[dict] | None = None,
+                  b: list[dict] | None = None) -> list[str]:
+    """The answer in words, before any statistics: what got better, what got
+    worse, whether that is more than luck, and which tasks to go and read."""
+    n = result.shared_tasks
+    if not n:
+        return ["The two runs have no tasks in common, so there is nothing to compare."]
+    solved_a, solved_b = result.both + result.a_only, result.both + result.b_only
+    lines = [f"{label_a} solved {solved_a}/{n}, {label_b} solved {solved_b}/{n}."]
+    if not lost and not won:
+        lines.append("They solved exactly the same tasks: no difference to find.")
+    elif result.significant:
+        direction = "worse" if result.b_rate < result.a_rate else "better"
+        lines.append(f"{label_b} is clearly {direction} than {label_a}: "
+                     f"{len(lost)} task(s) got worse, {len(won)} got better (p = {result.p_value:.3f}).")
+    else:
+        lines.append(f"No clear difference: {len(lost)} task(s) got worse and {len(won)} got better, "
+                     f"which {n} tasks can't tell apart from luck. More tasks or --repeats would settle it.")
+    if a is not None and b is not None:
+        ba, bb = behaviour(a), behaviour(b)
+        for key, what in (("broke_tests", "broke other tests"), ("edited_tests", "edited a test")):
+            if ba[key] or bb[key]:
+                lines.append(f"Attempts that {what}: {label_a} {ba[key]:.0%}, {label_b} {bb[key]:.0%}.")
+    for title, rows in ((f"Got worse with {label_b}:", lost), (f"Got better with {label_b}:", won)):
+        if rows:
+            lines.append(title)
+            lines.extend(f"  {subject[:50]:<52}{why}" for subject, why in rows[:10])
+            if len(rows) > 10:
+                lines.append(f"  ... and {len(rows) - 10} more")
+    return lines
+
+
 def fmt(value: float | None, kind: str) -> str:
     if value is None:
         return "-"

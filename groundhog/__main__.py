@@ -10,6 +10,7 @@ from . import __version__
 USAGE = """groundhog -- replay your git history as a regression test for coding agents
 
   groundhog bench    <repo>   mine, validate, run and report in one go (start here)
+  groundhog ab       <repo>   check one change to your agent: same tasks, before and after
   groundhog mine     <repo>   find commits that changed source and tests together
   groundhog validate <repo>   keep only the ones that fail without the fix
   groundhog run      <repo>   run agents against the validated tasks
@@ -36,6 +37,8 @@ def main() -> int:
     command, sys.argv = sys.argv[1], [f"groundhog {sys.argv[1]}", *sys.argv[2:]]
     if command == "bench":
         from .bench import main as run_it
+    elif command == "ab":
+        from .ab import main as run_it
     elif command == "mine":
         from .mine import main as run_it
     elif command == "validate":

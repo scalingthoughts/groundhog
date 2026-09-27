@@ -84,16 +84,42 @@ first scores. Captured output: [examples/demo-output.txt](examples/demo-output.t
 uv tool install groundhog-eval          # or: pip install groundhog-eval
 groundhog doctor                        # what this machine can run
 
-# 1. Baseline: mine, validate and race your current setup.
-groundhog bench ~/src/myrepo --agent claude-code
+groundhog ab ~/src/myrepo --agent claude-code \
+    --before "--model claude-sonnet-5" --after "--model claude-haiku-4-5"
+```
 
-# 2. Change one thing, then race the same pinned tasks again.
+That turns your history into tasks (the first time only), runs both setups
+on the same tasks, taking turns so neither gets a quieter machine, and ends
+with the answer in words (here the case study's results, as `ab` prints them):
+
+```
+  [1/36] Expose converter as a decorator (#1541)   claude-sonnet-5 solved  claude-haiku-4-5 failed
+  ...
+Verdict
+  claude-sonnet-5 solved 36/36, claude-haiku-4-5 solved 34/36.
+  No clear difference: 2 task(s) got worse and 0 got better, which 36 tasks
+  can't tell apart from luck. More tasks or --repeats would settle it.
+  Got worse with claude-haiku-4-5:
+    Expose converter as a decorator (#1541)             target passed, broke 2 other test(s)
+    test on trio, fix all missing aclose related        timed out
+```
+
+`--before` and `--after` are added to the agent's command, so anything the
+agent takes on its command line can be the change. `--before-cmd` and
+`--after-cmd` take two whole commands instead, for comparing different
+agents. Run it again to resume; everything lands in
+`.groundhog/<repo>/ab/<before>-vs-<after>/`, including every attempt's patch.
+Add `--commit-tests` (see [#59](../../issues/59)) and `--fail-on-regression`
+for CI.
+
+Underneath, it is three commands you can also run yourself:
+
+```bash
+groundhog bench ~/src/myrepo --agent claude-code                 # baseline, and the pinned tasks
 groundhog run ~/src/myrepo --tasks .groundhog/myrepo/tasks.jsonl \
     --agent-cmd 'claude -p {prompt} --permission-mode bypassPermissions --model claude-haiku-4-5' \
     --models after --out .groundhog/myrepo/after.jsonl
-
-# 3. Did it help or hurt?
-groundhog compare .groundhog/myrepo/results.jsonl .groundhog/myrepo/after.jsonl --fail-on-regression
+groundhog compare .groundhog/myrepo/results.jsonl .groundhog/myrepo/after.jsonl
 ```
 
 `bench` does mining, validation, the race and the report in one go, under
