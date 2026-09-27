@@ -128,6 +128,10 @@ def plain_verdict(result, lost: list[tuple[str, str]], won: list[tuple[str, str]
         for key, what in (("broke_tests", "broke other tests"), ("edited_tests", "edited a test")):
             if ba[key] or bb[key]:
                 lines.append(f"Attempts that {what}: {label_a} {ba[key]:.0%}, {label_b} {bb[key]:.0%}.")
+    tiers = by_difficulty(a or [], b or [])
+    if len(tiers) >= 2:
+        lines.append("By difficulty: " + "; ".join(
+            f"{name} {label_a} {sa}/{n}, {label_b} {sb}/{n}" for name, n, sa, sb in tiers))
     for title, rows in ((f"Got worse with {label_b}:", lost), (f"Got better with {label_b}:", won)):
         if rows:
             lines.append(title)
@@ -135,6 +139,28 @@ def plain_verdict(result, lost: list[tuple[str, str]], won: list[tuple[str, str]
             if len(rows) > 10:
                 lines.append(f"  ... and {len(rows) - 10} more")
     return lines
+
+
+def by_difficulty(a: list[dict], b: list[dict], tasks: dict[str, dict] | None = None) -> list[tuple[str, int, int, int]]:
+    """(tier, shared tasks, solved by a, solved by b) for each tier present.
+
+    The tier comes from each record (runs since difficulty tiers were added)
+    or from the task file; tasks with neither are left out.
+    """
+    from .mine import TIERS, difficulty
+    tier: dict[str, str] = {}
+    for r in a + b:
+        if r.get("difficulty"):
+            tier[r["task_id"]] = r["difficulty"]
+    for task_id, task in (tasks or {}).items():
+        tier.setdefault(task_id, task.get("difficulty") or difficulty(task))
+    oa, ob = outcomes(a), outcomes(b)
+    rows = []
+    for name in TIERS:
+        ids = [t for t in set(oa) & set(ob) if tier.get(t) == name]
+        if ids:
+            rows.append((name, len(ids), sum(oa[t] for t in ids), sum(ob[t] for t in ids)))
+    return rows
 
 
 def fmt(value: float | None, kind: str) -> str:
@@ -155,6 +181,7 @@ def main() -> int:
     ap.add_argument("--fail-on-regression", action="store_true",
                     help="exit 1 if the current run is significantly worse")
     ap.add_argument("--json", type=Path)
+    ap.add_argument("--tasks", type=Path, help="task file, for the difficulty breakdown on older results")
     ap.add_argument("--no-color", action="store_true", help="plain text; also honours NO_COLOR")
     cfg = ap.parse_args()
     if cfg.no_color or os.environ.get("NO_COLOR") or not sys.stdout.isatty():
@@ -221,6 +248,16 @@ def main() -> int:
         print(f"{DIM}  Tool-call figures are recorded by the built-in loop only; "
               f"external agents' calls are not visible to the harness.{RESET}")
 
+    tasks = None
+    if cfg.tasks and cfg.tasks.exists():
+        tasks = {json.loads(l)["sha"][:12]: json.loads(l) for l in cfg.tasks.read_text().splitlines() if l.strip()}
+    tiers = by_difficulty(a, b, tasks)
+    if len(tiers) >= 2 or (tiers and tiers[0][0] != "easy"):
+        print(f"\n{BOLD}BY DIFFICULTY{RESET}  {DIM}solved, per tier{RESET}")
+        print(f"{BOLD}{'':<10}{'tasks':>7}{cfg.label_a:>14}{cfg.label_b:>14}{RESET}")
+        for name, n, sa, sb in tiers:
+            print(f"{name:<10}{n:>7}{f'{sa}/{n}':>14}{f'{sb}/{n}':>14}")
+
     lost, won = flips(a, b)
     for title, rows, colour in ((f"solved by {cfg.label_a}, not {cfg.label_b}", lost, RED),
                                 (f"solved by {cfg.label_b}, not {cfg.label_a}", won, GREEN)):
@@ -241,6 +278,7 @@ def main() -> int:
         "significant": result.significant,
         "verdict": result.verdict(cfg.label_a, cfg.label_b),
         "behaviour": {"baseline": ba, "current": bb},
+        "by_difficulty": [{"tier": t, "tasks": n, "baseline": sa, "current": sb} for t, n, sa, sb in tiers],
         "lost": [{"task": t, "why": w} for t, w in lost],
         "won": [{"task": t, "why": w} for t, w in won],
     }

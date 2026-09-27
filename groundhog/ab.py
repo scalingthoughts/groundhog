@@ -103,6 +103,8 @@ def main() -> int:
     ap.add_argument("--repeats", type=int, default=1, help="attempts per task per setup")
     ap.add_argument("--since", default="12 months ago", help="how far back to mine, if there are no tasks yet")
     ap.add_argument("--stability", type=int, default=2)
+    ap.add_argument("--min-difficulty", choices=("easy", "medium", "hard"), default="easy",
+                    help="when building tasks, keep only ones at least this hard")
     ap.add_argument("--timeout", type=int, default=300, help="seconds for each test run")
     ap.add_argument("--agent-timeout", type=int, default=900, help="seconds the agent may run per task")
     ap.add_argument("--sandbox", choices=("auto", "required", "off"), default="auto")
@@ -144,7 +146,8 @@ def main() -> int:
         candidates = home / "candidates.jsonl"
         say(f"{b}No tasks yet for {cfg.repo.name}; building them from its history first.{x}")
         code = step("1. Find commits that changed code and tests together",
-                    [*py, "mine", str(cfg.repo), "--since", cfg.since, "--out", str(candidates)], colour)
+                    [*py, "mine", str(cfg.repo), "--since", cfg.since, "--out", str(candidates),
+                     "--min-difficulty", cfg.min_difficulty], colour)
         if code or not count(candidates):
             say('\nnothing to validate. Try a wider window: --since "3 years ago"')
             return code or 1
@@ -215,7 +218,7 @@ def main() -> int:
         say(f"  {line}")
 
     compare_cmd = [*py, "compare", str(results[a]), str(results[z]), "--label-a", a, "--label-b", z,
-                   "--json", str(out / "compare.json"), "--no-color"]
+                   "--json", str(out / "compare.json"), "--no-color", "--tasks", str(tasks_path)]
     if cfg.fail_on_regression:
         compare_cmd.append("--fail-on-regression")
     detail = subprocess.run(compare_cmd, capture_output=True, text=True)

@@ -98,6 +98,7 @@ class Attempt:
     agent: str = "builtin"
     sandbox: str = ""  # external agents: "sandbox-exec", "bwrap" or "none" (#57)
     tests_committed: bool = False  # the task's tests arrived as a commit, not as uncommitted changes
+    difficulty: str = ""  # the task's tier, easy | medium | hard (mine.difficulty)
     broke_pass_to_pass: int = 0
     fail_to_pass_passed: bool = False  # would a FAIL_TO_PASS-only harness call this solved?
     p2p_scope: str = "file"
@@ -488,6 +489,8 @@ def finish(record: Attempt, ws: "Workspace", started: float,
 
 def attempt(repo: Path, task: dict, model: str, cfg: argparse.Namespace, run_index: int = 0) -> Attempt:
     record = Attempt(repo=repo.name, task_id=task["sha"][:12], subject=task["subject"], model=model, run_index=run_index)
+    from .mine import difficulty
+    record.difficulty = task.get("difficulty") or difficulty(task)
     system = getattr(cfg, "system_prompt_text", None) or SYSTEM
     record.prompt_hash = hashlib.sha256(system.encode()).hexdigest()[:12]
     started = time.monotonic()

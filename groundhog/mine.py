@@ -77,10 +77,39 @@ class Candidate:
     size: str = ""        # small | medium | large
     concurrency: bool = False
     new_test_file: bool = False
+    difficulty: str = ""  # easy | medium | hard, see difficulty()
 
     @property
     def task_id(self) -> str:
         return self.sha[:12]
+
+
+TIERS = ("easy", "medium", "hard")
+
+
+def difficulty(task: dict) -> str:
+    """easy / medium / hard, from how much the change touches.
+
+    A points score, deliberately simple so a reader can check any task by
+    hand. Each measure is something a harder task tends to need more of:
+
+      source files changed   1: 0   2-3: 1   4+: 2
+      source lines changed   <20: 0   20-79: 1   80+: 2
+      test lines added       <30: 0   30-99: 1   100+: 2
+      touches concurrency    +1
+
+    0-1 is easy, 2-3 medium, 4 or more hard. It is a proxy, not a measurement:
+    whether it tracks what agents find hard is checked by running agents on
+    each tier, not assumed.
+    """
+    files = len(task.get("source_files") or [])
+    lines = int(task.get("source_lines_changed") or 0)
+    tests = int(task.get("test_lines_added") or 0)
+    points = (0 if files <= 1 else 1 if files <= 3 else 2)
+    points += (0 if lines < 20 else 1 if lines < 80 else 2)
+    points += (0 if tests < 30 else 1 if tests < 100 else 2)
+    points += 1 if task.get("concurrency") in (True, "True", "true") else 0
+    return "easy" if points <= 1 else "medium" if points <= 3 else "hard"
 
 
 def classify(repo: Path, sha: str, parent: str, source_files: list[str],
@@ -212,10 +241,16 @@ def evaluate(repo: Path, sha: str, date: str, subject: str, cfg: argparse.Namesp
 
     revert_match = REVERT.match(subject.strip())
     traits = classify(repo, sha, parent, sorted(source_files), sorted(test_files), source_lines)
+    tier = difficulty({"source_files": source_files, "source_lines_changed": source_lines,
+                       "test_lines_added": test_lines_added, **traits})
+    wanted = getattr(cfg, "min_difficulty", "easy") or "easy"
+    if TIERS.index(tier) < TIERS.index(wanted):
+        return None, f"below --min-difficulty {wanted} ({tier})"
 
     return (
         Candidate(
             **traits,
+            difficulty=tier,
             reverts=revert_match.group("subject") if revert_match else "",
             sha=sha,
             parent=parent,
@@ -235,12 +270,21 @@ def main() -> int:
     ap.add_argument("repo", type=repo_arg, help="path to a git repository, or a URL such as pallets/click")
     ap.add_argument("--since", default="6 months ago", help="only consider commits after this date")
     ap.add_argument("--limit", type=int, default=500, help="how many commits to scan")
-    ap.add_argument("--max-source-lines", type=int, default=200)
+    ap.add_argument("--max-source-lines", type=int, default=None, help="default 200; 800 with --min-difficulty medium or hard")
     ap.add_argument("--min-source-lines", type=int, default=3)
-    ap.add_argument("--max-source-files", type=int, default=5)
+    ap.add_argument("--max-source-files", type=int, default=None, help="default 5; 15 with --min-difficulty medium or hard")
+    ap.add_argument("--min-difficulty", choices=TIERS, default="easy",
+                    help="keep only tasks at least this hard (see difficulty() for the score)")
     ap.add_argument("--out", type=Path, default=Path("tasks/candidates.jsonl"))
     ap.add_argument("--verbose", action="store_true", help="show why commits were rejected")
     cfg = ap.parse_args()
+    # The default caps exist to keep tasks small, which is exactly what a
+    # request for harder tasks is not asking for. Explicit values still win.
+    harder = cfg.min_difficulty != "easy"
+    if cfg.max_source_lines is None:
+        cfg.max_source_lines = 800 if harder else 200
+    if cfg.max_source_files is None:
+        cfg.max_source_files = 15 if harder else 5
 
     if not (cfg.repo / ".git").exists():
         print(f"error: {cfg.repo} is not a git repository", file=sys.stderr)
@@ -271,8 +315,11 @@ def main() -> int:
         print("rejected:", file=sys.stderr)
         for reason, count in sorted(rejections.items(), key=lambda kv: -kv[1]):
             print(f"  {count:4d}  {reason}", file=sys.stderr)
+    if candidates:
+        tiers = {t: sum(c.difficulty == t for c in candidates) for t in TIERS}
+        print("difficulty: " + ", ".join(f"{n} {t}" for t, n in tiers.items() if n), file=sys.stderr)
     for cand in candidates[:10]:
-        print(f"  {cand.task_id}  {cand.source_lines_changed:4d}L  {cand.subject[:60]}", file=sys.stderr)
+        print(f"  {cand.task_id}  {cand.source_lines_changed:4d}L  {cand.difficulty:<7}{cand.subject[:60]}", file=sys.stderr)
     return 0
 
 

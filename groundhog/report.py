@@ -451,13 +451,15 @@ def mechanics(records: list[dict]) -> None:
 
 def by_trait(records: list[dict], tasks: dict[str, dict]) -> None:
     """Where an agent is reliable, and where it is not."""
-    traits = [("shape", "SCOPE"), ("size", "SIZE"), ("concurrency", "CONCURRENCY")]
+    from .mine import difficulty
+    traits = [("difficulty", "DIFFICULTY"), ("shape", "SCOPE"), ("size", "SIZE"), ("concurrency", "CONCURRENCY")]
     buckets: dict[tuple[str, str], list[bool]] = defaultdict(list)
 
     for r in records:
         task = tasks.get(r["task_id"])
         if not task:
             continue
+        task = {**task, "difficulty": task.get("difficulty") or difficulty(task)}
         for key, _ in traits:
             value = task.get(key)
             if value in (None, ""):

@@ -368,6 +368,15 @@ that fail without the fix. That excludes features, refactors, multi-commit
 work and every bug fixed without a regression test. Read it as a comparable
 index across agent configurations, not as a forecast of your backlog.
 
+That slice is mostly easy. Every task gets a difficulty tier (easy, medium,
+hard) from a points score anyone can check by hand: files touched, lines
+changed, test lines added, and whether it touches concurrency.
+`report`, `compare` and `ab` break results down by tier. The case study's 36
+tasks were 25 easy, 8 medium and 3 hard, and Sonnet 5 solved all of them, so
+it could show a drop but never an improvement. `--min-difficulty medium` or
+`hard` on `mine`, `bench` or `ab` keeps only harder tasks and lifts the size
+caps to 800 lines and fifteen files ([#62](../../issues/62)).
+
 Public repos may be in training data; a private repo is the cleanest
 evaluation distribution there is. Tests are a proxy for correctness, and an
 agent can pass them in ways a reviewer would reject. Building an environment

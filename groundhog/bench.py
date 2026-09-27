@@ -93,6 +93,8 @@ def main() -> int:
     ap.add_argument("--sandbox", choices=("auto", "required", "off"), default="auto",
                     help="keep external agents away from the clone and cache (see run --help)")
     ap.add_argument("--since", default="12 months ago", help="how far back to mine")
+    ap.add_argument("--min-difficulty", choices=("easy", "medium", "hard"), default="easy",
+                    help="keep only tasks at least this hard (raises the mining size caps)")
     ap.add_argument("--limit", type=int, default=20, help="tasks to run (0 for all)")
     ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--jobs", type=int, default=1)
@@ -131,7 +133,8 @@ def main() -> int:
         say(f"{d}task set {tasks} already exists ({count(tasks)} tasks); --fresh to rebuild{r}")
     else:
         code = step("1. Mine commits that changed source and tests together",
-                    [*py, "mine", str(cfg.repo), "--since", cfg.since, "--out", str(candidates)], colour)
+                    [*py, "mine", str(cfg.repo), "--since", cfg.since, "--out", str(candidates),
+                     "--min-difficulty", cfg.min_difficulty], colour)
         if code or not count(candidates):
             say(f"\nnothing to validate. Try a wider window: --since \"3 years ago\"")
             return code or 1
