@@ -1,0 +1,143 @@
+diff --git a/src/marshmallow/base.py b/src/marshmallow/base.py
+index e82848d..655cd02 100644
+--- a/src/marshmallow/base.py
++++ b/src/marshmallow/base.py
+@@ -10,8 +10,23 @@ These are necessary to avoid circular imports between schema.py and fields.py.
+ 
+ from __future__ import annotations
+ 
++import contextlib
++import contextvars
+ from abc import ABC, abstractmethod
+ 
++CONTEXT: contextvars.ContextVar = contextvars.ContextVar("context", default=None)
++
++
++class Context(contextlib.AbstractContextManager):
++    def __init__(self, context):
++        self.context = context
++
++    def __enter__(self):
++        self.token = CONTEXT.set(self.context)
++
++    def __exit__(self, *args, **kwargs):
++        CONTEXT.reset(self.token)
++
+ 
+ class FieldABC(ABC):
+     """Abstract base class from which all Field classes inherit."""
+@@ -20,6 +35,11 @@ class FieldABC(ABC):
+     name = None
+     root = None
+ 
++    @property
++    def context(self):
++        """The context associated with the current `Context` instance, if any."""
++        return CONTEXT.get()
++
+     @abstractmethod
+     def serialize(self, attr, obj, accessor=None):
+         pass
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index a848c2e..f3380cc 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -1907,6 +1907,11 @@ class Function(Field):
+         If no callable is provided then ```value``` will be passed through
+         unchanged.
+ 
++    Both ``serialize`` and ``deserialize`` may optionally take a second
++    argument, ``context``, which is the current `Field.context`. If the
++    function accepts a ``context`` argument but no context is available,
++    a `ValidationError` is raised.
++
+     .. versionchanged:: 2.3.0
+         Deprecated ``func`` parameter in favor of ``serialize``.
+ 
+@@ -1916,6 +1921,10 @@ class Function(Field):
+ 
+     _CHECK_ATTRIBUTE = False
+ 
++    default_error_messages = {
++        "no_context": "No context available for Function field {field_name!r}",
++    }
++
+     def __init__(
+         self,
+         serialize: (
+@@ -1938,13 +1947,20 @@ class Function(Field):
+         self.deserialize_func = deserialize and utils.callable_or_raise(deserialize)
+ 
+     def _serialize(self, value, attr, obj, **kwargs):
+-        return self.serialize_func(obj)
++        return self._call_or_raise(self.serialize_func, obj)
+ 
+     def _deserialize(self, value, attr, data, **kwargs):
+         if self.deserialize_func:
+-            return self.deserialize_func(value)
++            return self._call_or_raise(self.deserialize_func, value)
+         return value
+ 
++    def _call_or_raise(self, func, value):
++        if len(utils.get_func_args(func)) > 1:
++            if self.context is None:
++                raise self.make_error("no_context", field_name=self.name)
++            return func(value, self.context)
++        return func(value)
++
+ 
+ class Constant(Field):
+     """A field that (de)serializes to a preset constant.  If you only want the
+diff --git a/src/marshmallow/schema.py b/src/marshmallow/schema.py
+index 9303c18..ec3a960 100644
+--- a/src/marshmallow/schema.py
++++ b/src/marshmallow/schema.py
+@@ -3,7 +3,6 @@
+ from __future__ import annotations
+ 
+ import contextlib
+-import contextvars
+ import copy
+ import datetime as dt
+ import decimal
+@@ -17,6 +16,7 @@ from collections.abc import Mapping
+ 
+ from marshmallow import base, class_registry, types
+ from marshmallow import fields as ma_fields
++from marshmallow.base import CONTEXT, Context
+ from marshmallow.decorators import (
+     POST_DUMP,
+     POST_LOAD,
+@@ -40,20 +40,6 @@ from marshmallow.utils import (
+     validate_unknown_parameter_value,
+ )
+ 
+-CONTEXT = contextvars.ContextVar("context", default=None)
+-
+-
+-class Context(contextlib.AbstractContextManager):
+-    def __init__(self, context):
+-        self.context = context
+-
+-    def __enter__(self):
+-        self.token = CONTEXT.set(self.context)
+-
+-    def __exit__(self, *args, **kwargs):
+-        CONTEXT.reset(self.token)
+-
+-
+ def _get_fields(attrs):
+     """Get fields from a class
+ 
+@@ -401,6 +387,11 @@ class Schema(base.SchemaABC, metaclass=SchemaMeta):
+     def __repr__(self) -> str:
+         return f"<{self.__class__.__name__}(many={self.many})>"
+ 
++    @property
++    def context(self):
++        """The context associated with the current `Context` instance, if any."""
++        return CONTEXT.get()
++
+     @property
+     def dict_class(self) -> type[dict]:
+         if self.ordered:

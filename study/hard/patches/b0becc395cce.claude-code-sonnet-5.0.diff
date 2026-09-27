@@ -1,0 +1,13 @@
+diff --git a/src/werkzeug/sansio/request.py b/src/werkzeug/sansio/request.py
+index bc3313f..1948605 100644
+--- a/src/werkzeug/sansio/request.py
++++ b/src/werkzeug/sansio/request.py
+@@ -205,7 +205,7 @@ class Request:
+             )
+             return self.list_storage_class(items)
+ 
+-        return items
++        return tuple(items)
+ 
+     @cached_property
+     def full_path(self) -> str:

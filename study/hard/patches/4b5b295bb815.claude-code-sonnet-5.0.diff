@@ -1,0 +1,93 @@
+diff --git a/src/attr/_compat.py b/src/attr/_compat.py
+index 37e7148..f30e34b 100644
+--- a/src/attr/_compat.py
++++ b/src/attr/_compat.py
+@@ -4,6 +4,7 @@ import sys
+ import threading
+ 
+ from collections.abc import Mapping, Sequence  # noqa: F401
++from inspect import isgeneratorfunction
+ from typing import _GenericAlias
+ 
+ 
+@@ -101,3 +102,28 @@ def get_generic_base(cl):
+     if cl.__class__ is _GenericAlias:
+         return cl.__origin__
+     return None
++
++
++# Cache of whether a callable is a generator function, keyed by the callable
++# itself. Populated lazily by _lazy_is_generator().
++_IS_GENERATOR_RESULTS = {}
++
++
++def _lazy_is_generator(func):
++    """
++    Return a callable that determines whether *func* is a generator
++    function, caching the result for subsequent calls.
++    """
++
++    def is_generator():
++        try:
++            return _IS_GENERATOR_RESULTS[func]
++        except TypeError:
++            # func is not hashable -- don't cache, just compute directly.
++            return isgeneratorfunction(func)
++        except KeyError:
++            result = isgeneratorfunction(func)
++            _IS_GENERATOR_RESULTS[func] = result
++            return result
++
++    return is_generator
+diff --git a/src/attr/_make.py b/src/attr/_make.py
+index 9580834..7792f63 100644
+--- a/src/attr/_make.py
++++ b/src/attr/_make.py
+@@ -25,6 +25,7 @@ from ._compat import (
+     PY_3_13_PLUS,
+     _AnnotationExtractor,
+     _get_annotations,
++    _lazy_is_generator,
+     get_generic_base,
+ )
+ from .exceptions import (
+@@ -1171,7 +1172,7 @@ class _ClassBuilder:
+         for a in self._attrs:
+             on_setattr = a.on_setattr or self._on_setattr
+             if on_setattr and on_setattr is not setters.NO_OP:
+-                sa_attrs[a.name] = a, on_setattr
++                sa_attrs[a.name] = a, on_setattr, _lazy_is_generator(on_setattr)
+ 
+         if not sa_attrs:
+             return self
+@@ -1184,11 +1185,28 @@ class _ClassBuilder:
+         # docstring comes from _add_method_dunders
+         def __setattr__(self, name, val):
+             try:
+-                a, hook = sa_attrs[name]
++                a, hook, is_generator_hook = sa_attrs[name]
+             except KeyError:
+                 nval = val
+             else:
+-                nval = hook(self, a, val)
++                if is_generator_hook():
++                    gen = hook(self, a, val)
++                    nval = next(gen)
++                    _OBJ_SETATTR(self, name, nval)
++
++                    try:
++                        next(gen)
++                    except StopIteration:
++                        return
++                    else:
++                        gen.close()
++                        msg = (
++                            "Generator on_setattr hook yielded more "
++                            "than once."
++                        )
++                        raise RuntimeError(msg)
++                else:
++                    nval = hook(self, a, val)
+ 
+             _OBJ_SETATTR(self, name, nval)
+ 

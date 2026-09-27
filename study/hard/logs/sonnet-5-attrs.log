@@ -1,0 +1,13 @@
+1 models x 7 tasks x 1 repeats = 7 attempts
+resuming: 0 already recorded, 7 to run
+
+claude-code:sonnet-5             [1/7] Make on_setattr hooks accept gener                 PASS   147.5s  
+claude-code:sonnet-5             [2/7] Expose effective class constructio                 PASS   539.2s  
+claude-code:sonnet-5             [3/7] Make `kw_only=True` behavior consi                 PASS   496.9s  
+claude-code:sonnet-5             [4/7] ClassBuilder: eval only once (#140                 PASS   244.9s  
+claude-code:sonnet-5             [5/7] converters: allow wrapping and pas                 PASS   178.4s  
+claude-code:sonnet-5             [6/7] docs: style improvements                           PASS    34.6s  
+claude-code:sonnet-5             [7/7] Add support for cached_properties                  PASS   308.1s  
+                                 -> 7/7
+
+7 attempts -> study/hard/sonnet-5-attrs.jsonl

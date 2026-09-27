@@ -1,0 +1,12 @@
+1 models x 6 tasks x 1 repeats = 6 attempts
+resuming: 0 already recorded, 6 to run
+
+claude-code:sonnet-5             [1/6] Deprecate a parameter name that Cl                 fail   317.6s  
+claude-code:sonnet-5             [2/6] Mark clearly functions private sta                 PASS    66.0s  
+claude-code:sonnet-5             [3/6] Add `capture` parameter to `CliRun                 PASS   450.0s  
+claude-code:sonnet-5             [4/6] Rewrite `_wrap_chunks` in `TextWra                 PASS    90.6s  
+claude-code:sonnet-5             [5/6] Add NoSuchCommand exception with s                 PASS    75.8s  
+claude-code:sonnet-5             [6/6] Revert "Revert "Merge Stable into                  PASS    93.3s  
+                                 -> 5/6
+
+6 attempts -> study/hard/sonnet-5-click.jsonl

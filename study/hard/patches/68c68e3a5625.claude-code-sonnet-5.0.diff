@@ -1,0 +1,25 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index 86eda72..bd78909 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -118,7 +118,10 @@ def _resolve_field_instance(cls_or_instance: Field | type[Field]) -> Field:
+         return cls_or_instance
+ 
+ 
+-class Field:
++_FieldValueType = typing.TypeVar("_FieldValueType")
++
++
++class Field(typing.Generic[_FieldValueType]):
+     """Basic field from which other fields should extend. It applies no
+     formatting by default, and should only be used in cases where
+     data does not need to be formatted before being serialized or deserialized.
+@@ -877,7 +880,7 @@ class UUID(String):
+ _NumType = typing.TypeVar("_NumType")
+ 
+ 
+-class Number(Field, typing.Generic[_NumType]):
++class Number(Field[_NumType]):
+     """Base class for number fields.
+ 
+     :param bool as_string: If `True`, format the serialized value as a string.

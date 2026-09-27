@@ -1,0 +1,162 @@
+diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index fadae94..b5bef04 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -29,7 +29,7 @@ from ._compat import term_len
+ from ._compat import WIN
+ from .exceptions import ClickException
+ from .utils import echo
+-from .utils import KeepOpenFile
++from .utils import _KeepOpenFile
+ 
+ V = t.TypeVar("V")
+ 
+@@ -641,7 +641,7 @@ def _nullpager(
+     output stream in this case, since it's coming from elsewhere rather than our
+     internal helpers.
+ 
+-    The stream is wrapped in :class:`~click.utils.KeepOpenFile` so that, as a
++    The stream is wrapped in :class:`~click.utils._KeepOpenFile` so that, as a
+     borrowed stream, it is not closed by a ``with`` block. The wrapper that
+     :func:`get_pager_file` builds around it is detached rather than closed.
+     """
+@@ -650,7 +650,7 @@ def _nullpager(
+     if color is None:
+         color = False
+ 
+-    yield KeepOpenFile(stream), encoding, color  # type: ignore[misc]
++    yield _KeepOpenFile(stream), encoding, color  # type: ignore[misc]
+ 
+ 
+ class Editor:
+diff --git a/src/click/core.py b/src/click/core.py
+index b08f043..a9ca233 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -43,7 +43,7 @@ from .termui import style
+ from .utils import _detect_program_name
+ from .utils import _expand_args
+ from .utils import echo
+-from .utils import make_default_short_help
++from .utils import _make_default_short_help
+ from .utils import make_str
+ from .utils import PacifyFlushWrapper
+ 
+@@ -1239,7 +1239,7 @@ class Command:
+         if self.short_help:
+             text = inspect.cleandoc(self.short_help)
+         elif self.help:
+-            text = make_default_short_help(self.help, limit)
++            text = _make_default_short_help(self.help, limit)
+         else:
+             text = ""
+ 
+diff --git a/src/click/termui.py b/src/click/termui.py
+index 4bd74ed..58b25b0 100644
+--- a/src/click/termui.py
++++ b/src/click/termui.py
+@@ -21,7 +21,7 @@ from .types import Choice
+ from .types import convert_type
+ from .types import ParamType
+ from .utils import echo
+-from .utils import LazyFile
++from .utils import _LazyFile
+ 
+ if t.TYPE_CHECKING:
+     from ._termui_impl import ProgressBar
+@@ -123,7 +123,7 @@ def _build_prompt(
+ 
+ 
+ def _format_default(default: t.Any) -> t.Any:
+-    if isinstance(default, (io.IOBase, LazyFile)) and hasattr(default, "name"):
++    if isinstance(default, (io.IOBase, _LazyFile)) and hasattr(default, "name"):
+         return default.name
+ 
+     return default
+diff --git a/src/click/types.py b/src/click/types.py
+index a27983b..aae154d 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -16,7 +16,7 @@ from ._compat import _get_argv_encoding
+ from ._compat import open_stream
+ from .exceptions import BadParameter
+ from .utils import format_filename
+-from .utils import LazyFile
++from .utils import _LazyFile
+ from .utils import safecall
+ 
+ if t.TYPE_CHECKING:
+@@ -936,7 +936,7 @@ class File(ParamType[t.IO[t.Any]]):
+             lazy = self.resolve_lazy_flag(value)
+ 
+             if lazy:
+-                lf = LazyFile(
++                lf = _LazyFile(
+                     value, self.mode, self.encoding, self.errors, atomic=self.atomic
+                 )
+ 
+diff --git a/src/click/utils.py b/src/click/utils.py
+index 4d4d52a..a10be6e 100644
+--- a/src/click/utils.py
++++ b/src/click/utils.py
+@@ -56,7 +56,7 @@ def make_str(value: t.Any) -> str:
+     return str(value)
+ 
+ 
+-def make_default_short_help(help: str, max_length: int = 45) -> str:
++def _make_default_short_help(help: str, max_length: int = 45) -> str:
+     """Returns a condensed version of help string.
+ 
+     :meta private:
+@@ -109,7 +109,7 @@ def make_default_short_help(help: str, max_length: int = 45) -> str:
+     return " ".join(words[:i]) + "..."
+ 
+ 
+-class LazyFile:
++class _LazyFile:
+     """A lazy file works like a regular file but it does not fully open
+     the file but it does perform some basic checks early to see if the
+     filename parameter does make sense.  This is useful for safely opening
+@@ -187,7 +187,7 @@ class LazyFile:
+         if self.should_close:
+             self.close()
+ 
+-    def __enter__(self) -> LazyFile:
++    def __enter__(self) -> _LazyFile:
+         return self
+ 
+     def __exit__(
+@@ -203,7 +203,7 @@ class LazyFile:
+         return iter(self._f)  # type: ignore
+ 
+ 
+-class KeepOpenFile:
++class _KeepOpenFile:
+     """Proxy a file object but keep it open across a ``with`` block.
+ 
+     Wraps a borrowed file (such as ``sys.stdin`` or ``sys.stdout``) so that
+@@ -224,7 +224,7 @@ class KeepOpenFile:
+     def __getattr__(self, name: str) -> t.Any:
+         return getattr(self._file, name)
+ 
+-    def __enter__(self) -> KeepOpenFile:
++    def __enter__(self) -> _KeepOpenFile:
+         return self
+ 
+     def __exit__(
+@@ -410,13 +410,13 @@ def open_file(
+     """
+     if lazy:
+         return t.cast(
+-            "t.IO[t.Any]", LazyFile(filename, mode, encoding, errors, atomic=atomic)
++            "t.IO[t.Any]", _LazyFile(filename, mode, encoding, errors, atomic=atomic)
+         )
+ 
+     f, should_close = open_stream(filename, mode, encoding, errors, atomic=atomic)
+ 
+     if not should_close:
+-        f = t.cast("t.IO[t.Any]", KeepOpenFile(f))
++        f = t.cast("t.IO[t.Any]", _KeepOpenFile(f))
+ 
+     return f
+ 

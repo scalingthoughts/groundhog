@@ -1,0 +1,178 @@
+commit 7bb901ff8aa136bdc588ab1a3c103dc26db3de59
+Author: Jérôme Lafréchoux <jerome@jolimont.fr>
+Date:   Tue Dec 31 12:50:00 2024 +0100
+
+    Expose context as field/schema property
+
+diff --git a/src/marshmallow/__init__.py b/src/marshmallow/__init__.py
+index f5ea026a..6bdce07d 100644
+--- a/src/marshmallow/__init__.py
++++ b/src/marshmallow/__init__.py
+@@ -5,6 +5,7 @@ import typing
+ 
+ from packaging.version import Version
+ 
++from marshmallow.context import Context
+ from marshmallow.decorators import (
+     post_dump,
+     post_load,
+@@ -14,12 +15,7 @@ from marshmallow.decorators import (
+     validates_schema,
+ )
+ from marshmallow.exceptions import ValidationError
+-from marshmallow.schema import (
+-    CONTEXT,
+-    Context,
+-    Schema,
+-    SchemaOpts,
+-)
++from marshmallow.schema import Schema, SchemaOpts
+ from marshmallow.utils import EXCLUDE, INCLUDE, RAISE, missing
+ 
+ from . import fields
+@@ -68,7 +64,6 @@ def __getattr__(name: str) -> typing.Any:
+ 
+ 
+ __all__ = [
+-    "CONTEXT",
+     "EXCLUDE",
+     "INCLUDE",
+     "RAISE",
+diff --git a/src/marshmallow/context.py b/src/marshmallow/context.py
+new file mode 100644
+index 00000000..6c1408bc
+--- /dev/null
++++ b/src/marshmallow/context.py
+@@ -0,0 +1,17 @@
++"""Objects related to serializtion/deserialization context"""
++
++import contextlib
++import contextvars
++
++CONTEXT = contextvars.ContextVar("context", default=None)
++
++
++class Context(contextlib.AbstractContextManager):
++    def __init__(self, context):
++        self.context = context
++
++    def __enter__(self):
++        self.token = CONTEXT.set(self.context)
++
++    def __exit__(self, *args, **kwargs):
++        CONTEXT.reset(self.token)
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index a848c2e0..04d55db2 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -24,6 +24,7 @@ else:
+ 
+ from marshmallow import class_registry, types, utils, validate
+ from marshmallow.base import FieldABC, SchemaABC
++from marshmallow.context import CONTEXT
+ from marshmallow.exceptions import (
+     FieldInstanceResolutionError,
+     StringNotCollectionError,
+@@ -230,6 +231,10 @@ class Field(FieldABC):
+     def __deepcopy__(self, memo):
+         return copy.copy(self)
+ 
++    @property
++    def context(self) -> typing.Any:
++        return CONTEXT.get()
++
+     def get_value(self, obj, attr, accessor=None, default=missing_):
+         """Return the value for a given key from an object.
+ 
+@@ -1898,12 +1903,14 @@ class Function(Field):
+ 
+     :param serialize: A callable from which to retrieve the value.
+         The function must take a single argument ``obj`` which is the object
+-        to be serialized.
++        to be serialized. It can also optionally take a ``context`` argument,
++        which is a dictionary of context variables passed to the serializer.
+         If no callable is provided then the ```load_only``` flag will be set
+         to True.
+     :param deserialize: A callable from which to retrieve the value.
+         The function must take a single argument ``value`` which is the value
+-        to be deserialized.
++        to be deserialized. It can also optionally take a ``context`` argument,
++        which is a dictionary of context variables passed to the deserializer.
+         If no callable is provided then ```value``` will be passed through
+         unchanged.
+ 
+@@ -1938,13 +1945,21 @@ class Function(Field):
+         self.deserialize_func = deserialize and utils.callable_or_raise(deserialize)
+ 
+     def _serialize(self, value, attr, obj, **kwargs):
+-        return self.serialize_func(obj)
++        return self._call_or_raise(self.serialize_func, obj, attr)
+ 
+     def _deserialize(self, value, attr, data, **kwargs):
+         if self.deserialize_func:
+-            return self.deserialize_func(value)
++            return self._call_or_raise(self.deserialize_func, value, attr)
+         return value
+ 
++    def _call_or_raise(self, func, value, attr):
++        if len(utils.get_func_args(func)) > 1:
++            if CONTEXT.get() is None:
++                msg = f"No context available for Function field {attr!r}"
++                raise ValidationError(msg)
++            return func(value, self.parent.context)
++        return func(value)
++
+ 
+ class Constant(Field):
+     """A field that (de)serializes to a preset constant.  If you only want the
+diff --git a/src/marshmallow/schema.py b/src/marshmallow/schema.py
+index 9303c181..fff6e4b8 100644
+--- a/src/marshmallow/schema.py
++++ b/src/marshmallow/schema.py
+@@ -3,7 +3,6 @@
+ from __future__ import annotations
+ 
+ import contextlib
+-import contextvars
+ import copy
+ import datetime as dt
+ import decimal
+@@ -17,6 +16,7 @@ from collections.abc import Mapping
+ 
+ from marshmallow import base, class_registry, types
+ from marshmallow import fields as ma_fields
++from marshmallow.context import CONTEXT, Context
+ from marshmallow.decorators import (
+     POST_DUMP,
+     POST_LOAD,
+@@ -40,19 +40,6 @@ from marshmallow.utils import (
+     validate_unknown_parameter_value,
+ )
+ 
+-CONTEXT = contextvars.ContextVar("context", default=None)
+-
+-
+-class Context(contextlib.AbstractContextManager):
+-    def __init__(self, context):
+-        self.context = context
+-
+-    def __enter__(self):
+-        self.token = CONTEXT.set(self.context)
+-
+-    def __exit__(self, *args, **kwargs):
+-        CONTEXT.reset(self.token)
+-
+ 
+ def _get_fields(attrs):
+     """Get fields from a class
+@@ -408,6 +395,10 @@ class Schema(base.SchemaABC, metaclass=SchemaMeta):
+         else:
+             return dict
+ 
++    @property
++    def context(self) -> typing.Any:
++        return CONTEXT.get()
++
+     @classmethod
+     def from_dict(
+         cls,

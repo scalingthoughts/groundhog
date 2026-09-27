@@ -1,0 +1,490 @@
+diff --git a/src/attr/__init__.py b/src/attr/__init__.py
+index 5c6e065..9b50cff 100644
+--- a/src/attr/__init__.py
++++ b/src/attr/__init__.py
+@@ -14,8 +14,10 @@ from ._funcs import asdict, assoc, astuple, has, resolve_types
+ from ._make import (
+     NOTHING,
+     Attribute,
++    ClassProps,
+     Converter,
+     Factory,
++    _inspect_class,
+     _Nothing,
+     attrib,
+     attrs,
+@@ -32,6 +34,7 @@ from ._version_info import VersionInfo
+ s = attributes = attrs
+ ib = attr = attrib
+ dataclass = partial(attrs, auto_attribs=True)  # happy Easter ;)
++inspect = _inspect_class
+ 
+ 
+ class AttrsInstance(Protocol):
+@@ -44,6 +47,7 @@ __all__ = [
+     "NOTHING",
+     "Attribute",
+     "AttrsInstance",
++    "ClassProps",
+     "Converter",
+     "Factory",
+     "NothingType",
+@@ -67,6 +71,7 @@ __all__ = [
+     "get_run_validators",
+     "has",
+     "ib",
++    "inspect",
+     "make_class",
+     "mutable",
+     "resolve_types",
+diff --git a/src/attr/_make.py b/src/attr/_make.py
+index 0b60ffe..3679659 100644
+--- a/src/attr/_make.py
++++ b/src/attr/_make.py
+@@ -375,12 +375,102 @@ def _collect_base_attrs_broken(cls, taken_attr_names):
+     return base_attrs, base_attr_map
+ 
+ 
++class ClassProps:
++    """
++    An introspectable summary of the effective options that were used to
++    build an *attrs* class.
++
++    Instances are available via `attrs.inspect` and are stored on the class
++    itself as ``__attrs_props__``.
++    """
++
++    class Hashability(enum.Enum):
++        UNHASHABLE = "unhashable"
++        HASHABLE = "hashable"
++        HASHABLE_CACHED = "hashable_cached"
++
++    class KeywordOnly(enum.Enum):
++        NO = "no"
++        YES = "yes"
++        FORCE = "force"
++
++    __slots__ = (
++        "added_eq",
++        "added_init",
++        "added_match_args",
++        "added_ordering",
++        "added_pickling",
++        "added_repr",
++        "added_str",
++        "collected_fields_by_mro",
++        "field_transformer",
++        "has_weakref_slot",
++        "hashability",
++        "is_exception",
++        "is_frozen",
++        "is_slotted",
++        "kw_only",
++        "on_setattr_hook",
++    )
++
++    def __init__(
++        self,
++        *,
++        is_exception,
++        is_slotted,
++        is_frozen,
++        added_init,
++        added_repr,
++        added_eq,
++        added_ordering,
++        hashability,
++        added_match_args,
++        kw_only,
++        has_weakref_slot,
++        collected_fields_by_mro,
++        added_str,
++        added_pickling,
++        on_setattr_hook,
++        field_transformer,
++    ):
++        self.is_exception = is_exception
++        self.is_slotted = is_slotted
++        self.is_frozen = is_frozen
++        self.added_init = added_init
++        self.added_repr = added_repr
++        self.added_eq = added_eq
++        self.added_ordering = added_ordering
++        self.hashability = hashability
++        self.added_match_args = added_match_args
++        self.kw_only = kw_only
++        self.has_weakref_slot = has_weakref_slot
++        self.collected_fields_by_mro = collected_fields_by_mro
++        self.added_str = added_str
++        self.added_pickling = added_pickling
++        self.on_setattr_hook = on_setattr_hook
++        self.field_transformer = field_transformer
++
++    def __eq__(self, other):
++        if other.__class__ is not self.__class__:
++            return NotImplemented
++
++        return all(
++            getattr(self, name) == getattr(other, name)
++            for name in self.__slots__
++        )
++
++    def __repr__(self):
++        fields = ", ".join(
++            f"{name}={getattr(self, name)!r}" for name in self.__slots__
++        )
++        return f"ClassProps({fields})"
++
++
+ def _transform_attrs(
+     cls,
+     these,
+     auto_attribs,
+     kw_only,
+-    force_kw_only,
+     collect_by_mro,
+     field_transformer,
+ ) -> _Attributes:
+@@ -437,8 +527,9 @@ def _transform_attrs(
+         )
+ 
+     fca = Attribute.from_counting_attr
++    own_kw_only = kw_only is not ClassProps.KeywordOnly.NO
+     own_attrs = [
+-        fca(attr_name, ca, kw_only, anns.get(attr_name))
++        fca(attr_name, ca, own_kw_only, anns.get(attr_name))
+         for attr_name, ca in ca_list
+     ]
+ 
+@@ -451,7 +542,7 @@ def _transform_attrs(
+             cls, {a.name for a in own_attrs}
+         )
+ 
+-    if kw_only and force_kw_only:
++    if kw_only is ClassProps.KeywordOnly.FORCE:
+         own_attrs = [a.evolve(kw_only=True) for a in own_attrs]
+         base_attrs = [a.evolve(kw_only=True) for a in base_attrs]
+ 
+@@ -661,28 +752,25 @@ class _ClassBuilder:
+         self,
+         cls: type,
+         these,
+-        slots,
+-        frozen,
+-        weakref_slot,
+-        getstate_setstate,
+         auto_attribs,
+-        kw_only,
+-        force_kw_only,
+-        cache_hash,
+-        is_exc,
+-        collect_by_mro,
+-        on_setattr,
++        props: ClassProps,
+         has_custom_setattr,
+-        field_transformer,
+     ):
++        slots = props.is_slotted
++        frozen = props.is_frozen
++        weakref_slot = props.has_weakref_slot
++        getstate_setstate = props.added_pickling
++        is_exc = props.is_exception
++        on_setattr = props.on_setattr_hook
++        cache_hash = props.hashability is ClassProps.Hashability.HASHABLE_CACHED
++
+         attrs, base_attrs, base_map = _transform_attrs(
+             cls,
+             these,
+             auto_attribs,
+-            kw_only,
+-            force_kw_only,
+-            collect_by_mro,
+-            field_transformer,
++            props.kw_only,
++            props.collected_fields_by_mro,
++            props.field_transformer,
+         )
+ 
+         self._cls = cls
+@@ -712,6 +800,7 @@ class _ClassBuilder:
+         self._wrote_own_setattr = False
+ 
+         self._cls_dict["__attrs_attrs__"] = self._attrs
++        self._cls_dict["__attrs_props__"] = props
+ 
+         if frozen:
+             self._cls_dict["__setattr__"] = _frozen_setattrs
+@@ -957,6 +1046,14 @@ class _ClassBuilder:
+         # Create new class based on old class and our methods.
+         cls = type(self._cls)(self._cls.__name__, self._cls.__bases__, cd)
+ 
++        # The old, temporary class is discarded in favor of *cls* above, but
++        # some code may still hold a reference to it (for example, methods
++        # captured in a closure before slotting happened). Give it a way to
++        # find its replacement.
++        self._cls.__attrs_base_of_slotted__ = classmethod(
++            lambda _, _cls=cls: _cls
++        )
++
+         # The following is a fix for
+         # <https://github.com/python-attrs/attrs/issues/102>.
+         # If a method mentions `__class__` or uses the no-arg super(), the
+@@ -1444,50 +1541,16 @@ def attrs(
+             msg = "Can't freeze a class with a custom __setattr__."
+             raise ValueError(msg)
+ 
+-        builder = _ClassBuilder(
+-            cls,
+-            these,
+-            slots,
+-            is_frozen,
+-            weakref_slot,
+-            _determine_whether_to_implement(
+-                cls,
+-                getstate_setstate,
+-                auto_detect,
+-                ("__getstate__", "__setstate__"),
+-                default=slots,
+-            ),
+-            auto_attribs,
+-            kw_only,
+-            force_kw_only,
+-            cache_hash,
+-            is_exc,
+-            collect_by_mro,
+-            on_setattr,
+-            has_own_setattr,
+-            field_transformer,
+-        )
+-
+-        if _determine_whether_to_implement(
++        added_repr = _determine_whether_to_implement(
+             cls, repr, auto_detect, ("__repr__",)
+-        ):
+-            builder.add_repr(repr_ns)
+-
+-        if str is True:
+-            builder.add_str()
++        )
+ 
+-        eq = _determine_whether_to_implement(
++        added_eq = not is_exc and _determine_whether_to_implement(
+             cls, eq_, auto_detect, ("__eq__", "__ne__")
+         )
+-        if not is_exc and eq is True:
+-            builder.add_eq()
+-        if not is_exc and _determine_whether_to_implement(
++        added_ordering = not is_exc and _determine_whether_to_implement(
+             cls, order_, auto_detect, ("__lt__", "__le__", "__gt__", "__ge__")
+-        ):
+-            builder.add_order()
+-
+-        if not frozen:
+-            builder.add_setattr()
++        )
+ 
+         nonlocal hash
+         if (
+@@ -1502,42 +1565,116 @@ def attrs(
+             msg = "Invalid value for hash.  Must be True, False, or None."
+             raise TypeError(msg)
+ 
+-        if hash is False or (hash is None and eq is False) or is_exc:
++        add_hash_method = False
++        make_unhashable = False
++        if hash is False or (hash is None and added_eq is False) or is_exc:
+             # Don't do anything. Should fall back to __object__'s __hash__
+             # which is by id.
+             if cache_hash:
+                 msg = "Invalid value for cache_hash.  To use hash caching, hashing must be either explicitly or implicitly enabled."
+                 raise TypeError(msg)
++            hashability = ClassProps.Hashability.UNHASHABLE
+         elif hash is True or (
+-            hash is None and eq is True and is_frozen is True
++            hash is None and added_eq is True and is_frozen is True
+         ):
+             # Build a __hash__ if told so, or if it's safe.
+-            builder.add_hash()
++            hashability = (
++                ClassProps.Hashability.HASHABLE_CACHED
++                if cache_hash
++                else ClassProps.Hashability.HASHABLE
++            )
++            add_hash_method = True
+         else:
+             # Raise TypeError on attempts to hash.
+             if cache_hash:
+                 msg = "Invalid value for cache_hash.  To use hash caching, hashing must be either explicitly or implicitly enabled."
+                 raise TypeError(msg)
+-            builder.make_unhashable()
++            hashability = ClassProps.Hashability.UNHASHABLE
++            make_unhashable = True
+ 
+-        if _determine_whether_to_implement(
++        added_init = _determine_whether_to_implement(
+             cls, init, auto_detect, ("__init__",)
+-        ):
++        )
++        if not added_init and cache_hash:
++            msg = "Invalid value for cache_hash.  To use hash caching, init must be True."
++            raise TypeError(msg)
++
++        added_match_args = (
++            PY_3_10_PLUS
++            and match_args
++            and not _has_own_attribute(cls, "__match_args__")
++        )
++
++        added_pickling = _determine_whether_to_implement(
++            cls,
++            getstate_setstate,
++            auto_detect,
++            ("__getstate__", "__setstate__"),
++            default=slots,
++        )
++
++        if kw_only and force_kw_only:
++            kw_only_props = ClassProps.KeywordOnly.FORCE
++        elif kw_only:
++            kw_only_props = ClassProps.KeywordOnly.YES
++        else:
++            kw_only_props = ClassProps.KeywordOnly.NO
++
++        props = ClassProps(
++            is_exception=is_exc,
++            is_slotted=slots,
++            is_frozen=is_frozen,
++            added_init=added_init,
++            added_repr=added_repr,
++            added_eq=added_eq,
++            added_ordering=added_ordering,
++            hashability=hashability,
++            added_match_args=added_match_args,
++            kw_only=kw_only_props,
++            has_weakref_slot=weakref_slot,
++            collected_fields_by_mro=collect_by_mro,
++            added_str=str is True,
++            added_pickling=added_pickling,
++            on_setattr_hook=on_setattr,
++            field_transformer=field_transformer,
++        )
++
++        builder = _ClassBuilder(
++            cls,
++            these,
++            auto_attribs,
++            props,
++            has_custom_setattr=has_own_setattr,
++        )
++
++        if added_repr:
++            builder.add_repr(repr_ns)
++
++        if str is True:
++            builder.add_str()
++
++        if added_eq:
++            builder.add_eq()
++        if added_ordering:
++            builder.add_order()
++
++        if not frozen:
++            builder.add_setattr()
++
++        if add_hash_method:
++            builder.add_hash()
++        elif make_unhashable:
++            builder.make_unhashable()
++
++        if added_init:
+             builder.add_init()
+         else:
+             builder.add_attrs_init()
+-            if cache_hash:
+-                msg = "Invalid value for cache_hash.  To use hash caching, init must be True."
+-                raise TypeError(msg)
+ 
+         if PY_3_13_PLUS and not _has_own_attribute(cls, "__replace__"):
+             builder.add_replace()
+ 
+-        if (
+-            PY_3_10_PLUS
+-            and match_args
+-            and not _has_own_attribute(cls, "__match_args__")
+-        ):
++        if added_match_args:
+             builder.add_match_args()
+ 
+         return builder.build_class()
+@@ -1930,6 +2067,35 @@ def fields_dict(cls):
+     return {a.name: a for a in attrs}
+ 
+ 
++def _inspect_class(cls) -> ClassProps:
++    """
++    Return the effective decorator properties (`ClassProps`) that were used
++    to build *cls*.
++
++    Args:
++        cls (type): Class to introspect.
++
++    Raises:
++        TypeError: If *cls* is not a class.
++
++        attrs.exceptions.NotAnAttrsClassError:
++            If *cls* is not an *attrs* class.
++
++    Returns:
++        attrs.ClassProps: The effective decorator properties for *cls*.
++
++    .. versionadded:: 25.4.0
++    """
++    if not isinstance(cls, type):
++        msg = "Passed object must be a class."
++        raise TypeError(msg)
++    props = getattr(cls, "__attrs_props__", None)
++    if props is None:
++        msg = f"{cls!r} is not an attrs-decorated class."
++        raise NotAnAttrsClassError(msg)
++    return props
++
++
+ def validate(inst):
+     """
+     Validate all attributes on *inst* that have a validator.
+diff --git a/src/attrs/__init__.py b/src/attrs/__init__.py
+index e8023ff..cfe5e0b 100644
+--- a/src/attrs/__init__.py
++++ b/src/attrs/__init__.py
+@@ -4,6 +4,7 @@ from attr import (
+     NOTHING,
+     Attribute,
+     AttrsInstance,
++    ClassProps,
+     Converter,
+     Factory,
+     NothingType,
+@@ -17,6 +18,7 @@ from attr import (
+     fields_dict,
+     frozen,
+     has,
++    inspect,
+     make_class,
+     mutable,
+     resolve_types,
+@@ -31,6 +33,7 @@ __all__ = [
+     "NOTHING",
+     "Attribute",
+     "AttrsInstance",
++    "ClassProps",
+     "Converter",
+     "Factory",
+     "NothingType",
+@@ -58,6 +61,7 @@ __all__ = [
+     "filters",
+     "frozen",
+     "has",
++    "inspect",
+     "make_class",
+     "mutable",
+     "resolve_types",

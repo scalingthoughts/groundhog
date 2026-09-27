@@ -1,0 +1,77 @@
+diff --git a/src/werkzeug/datastructures/__init__.py b/src/werkzeug/datastructures/__init__.py
+index 32d05ef..e3ed2eb 100644
+--- a/src/werkzeug/datastructures/__init__.py
++++ b/src/werkzeug/datastructures/__init__.py
+@@ -10,6 +10,7 @@ from .auth import WWWAuthenticate as WWWAuthenticate
+ from .cache_control import RequestCacheControl as RequestCacheControl
+ from .cache_control import ResponseCacheControl as ResponseCacheControl
+ from .csp import ContentSecurityPolicy as ContentSecurityPolicy
++from .etag import ETag as ETag
+ from .etag import ETagSet as ETagSet
+ from .file_storage import FileMultiDict as FileMultiDict
+ from .file_storage import FileStorage as FileStorage
+diff --git a/src/werkzeug/datastructures/etag.py b/src/werkzeug/datastructures/etag.py
+index 836767e..97e2b8c 100644
+--- a/src/werkzeug/datastructures/etag.py
++++ b/src/werkzeug/datastructures/etag.py
+@@ -20,6 +20,28 @@ _etag_re = re.compile(
+ )
+ 
+ 
++class ETag(t.NamedTuple):
++    """A single parsed ``ETag`` value, as returned by :attr:`.Response.etag`.
++
++    .. versionadded:: 3.2
++    """
++
++    value: str
++    """The unquoted ETag value."""
++
++    is_weak: bool = False
++    """Whether the ETag was marked as weak with a ``W/`` prefix."""
++
++    def to_header(self) -> str:
++        """Convert to a quoted header value."""
++        from ..http import quote_etag
++
++        return quote_etag(self.value, self.is_weak)
++
++    def __str__(self) -> str:
++        return self.to_header()
++
++
+ class ETagSet(cabc.Collection[str]):
+     """A parsed ``If-Match`` or ``If-None-Match`` header.
+ 
+diff --git a/src/werkzeug/sansio/response.py b/src/werkzeug/sansio/response.py
+index 01303d7..1524a98 100644
+--- a/src/werkzeug/sansio/response.py
++++ b/src/werkzeug/sansio/response.py
+@@ -11,6 +11,7 @@ from .._header_property import structure_property
+ from ..datastructures import CallbackDict
+ from ..datastructures import ContentRange
+ from ..datastructures import ContentSecurityPolicy
++from ..datastructures import ETag
+ from ..datastructures import Headers
+ from ..datastructures import HeaderSet
+ from ..datastructures import ResponseCacheControl
+@@ -586,6 +587,19 @@ class Response:
+         """
+         return unquote_etag(self.headers.get("ETag"))
+ 
++    @property
++    def etag(self) -> ETag | None:
++        """The parsed ``ETag`` header, or ``None`` if not set.
++
++        .. versionadded:: 3.2
++        """
++        value, is_weak = self.get_etag()
++
++        if value is None:
++            return None
++
++        return ETag(value, is_weak)
++
+     accept_ranges = header_property[str | None](
+         "Accept-Ranges",
+         doc="""The ``Accept-Ranges`` header. Indicates that a request could

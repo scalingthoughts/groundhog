@@ -1,0 +1,8 @@
+1 models x 2 tasks x 1 repeats = 2 attempts
+resuming: 0 already recorded, 2 to run
+
+claude-code:sonnet-5             [1/2] tests                                              PASS    47.9s  
+claude-code:sonnet-5             [2/2] Fix double-width characters disapp                 PASS    55.2s  
+                                 -> 2/2
+
+2 attempts -> study/hard/sonnet-5-rich.jsonl

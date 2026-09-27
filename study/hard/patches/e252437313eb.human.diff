@@ -1,0 +1,115 @@
+commit e252437313eb364212fdb2d200902e2e8d28f3f9
+Author: Edward G <edward.g2013@gmail.com>
+Date:   Tue Jul 22 03:20:02 2025 -0700
+
+    Revert "Revert "Merge Stable into master""
+    
+    This reverts commit 8bc912710774c7b4c84f5d4effd0c764f3e2bbb9.
+
+diff --git a/src/click/core.py b/src/click/core.py
+index 445460b..4bebb77 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -2872,6 +2872,8 @@ class Option(Parameter):
+                 default_string = f"({self.show_default})"
+             elif isinstance(default_value, (list, tuple)):
+                 default_string = ", ".join(str(d) for d in default_value)
++            elif isinstance(default_value, enum.Enum):
++                default_string = default_value.name
+             elif inspect.isfunction(default_value):
+                 default_string = _("(dynamic)")
+             elif self.is_bool_flag and self.secondary_opts:
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index f141a83..4d782ee 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -115,7 +115,7 @@ class BadParameter(UsageError):
+         message: str,
+         ctx: Context | None = None,
+         param: Parameter | None = None,
+-        param_hint: str | None = None,
++        param_hint: cabc.Sequence[str] | str | None = None,
+     ) -> None:
+         super().__init__(message, ctx)
+         self.param = param
+@@ -151,7 +151,7 @@ class MissingParameter(BadParameter):
+         message: str | None = None,
+         ctx: Context | None = None,
+         param: Parameter | None = None,
+-        param_hint: str | None = None,
++        param_hint: cabc.Sequence[str] | str | None = None,
+         param_type: str | None = None,
+     ) -> None:
+         super().__init__(message or "", ctx, param, param_hint)
+@@ -159,7 +159,7 @@ class MissingParameter(BadParameter):
+ 
+     def format_message(self) -> str:
+         if self.param_hint is not None:
+-            param_hint: str | None = self.param_hint
++            param_hint: cabc.Sequence[str] | str | None = self.param_hint
+         elif self.param is not None:
+             param_hint = self.param.get_error_hint(self.ctx)  # type: ignore
+         else:
+diff --git a/src/click/shell_completion.py b/src/click/shell_completion.py
+index 6c39d5e..4cb53b9 100644
+--- a/src/click/shell_completion.py
++++ b/src/click/shell_completion.py
+@@ -124,6 +124,12 @@ _SOURCE_BASH = """\
+ %(complete_func)s_setup;
+ """
+ 
++# See ZshComplete.format_completion below, and issue #2703, before
++# changing this script.
++#
++# (TL;DR: _describe is picky about the format, but this Zsh script snippet
++# is already widely deployed.  So freeze this script, and use clever-ish
++# handling of colons in ZshComplet.format_completion.)
+ _SOURCE_ZSH = """\
+ #compdef %(prog_name)s
+ 
+@@ -373,7 +379,21 @@ class ZshComplete(ShellComplete):
+         return args, incomplete
+ 
+     def format_completion(self, item: CompletionItem) -> str:
+-        return f"{item.type}\n{item.value}\n{item.help if item.help else '_'}"
++        help_ = item.help or "_"
++        # The zsh completion script uses `_describe` on items with help
++        # texts (which splits the item help from the item value at the
++        # first unescaped colon) and `compadd` on items without help
++        # text (which uses the item value as-is and does not support
++        # colon escaping).  So escape colons in the item value if and
++        # only if the item help is not the sentinel "_" value, as used
++        # by the completion script.
++        #
++        # (The zsh completion script is potentially widely deployed, and
++        # thus harder to fix than this method.)
++        #
++        # See issue #1812 and issue #2703 for further context.
++        value = item.value.replace(":", r"\:") if help_ != "_" else item.value
++        return f"{item.type}\n{value}\n{help_}"
+ 
+ 
+ class FishComplete(ShellComplete):
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 7c0e874..04d263e 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -99,6 +99,18 @@ class StreamMixer:
+         self.stdout: io.BytesIO = BytesIOCopy(copy_to=self.output)
+         self.stderr: io.BytesIO = BytesIOCopy(copy_to=self.output)
+ 
++    def __del__(self) -> None:
++        """
++        Guarantee that embedded file-like objects are closed in a
++        predictable order, protecting against races between
++        self.output being closed and other streams being flushed on close
++
++        .. versionadded:: 8.2.2
++        """
++        self.stderr.close()
++        self.stdout.close()
++        self.output.close()
++
+ 
+ class _NamedTextIOWrapper(io.TextIOWrapper):
+     def __init__(

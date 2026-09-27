@@ -1,0 +1,293 @@
+commit b0becc395cce6963dc9b7b5fc599854854b5e78c
+Author: David Lord <davidism@gmail.com>
+Date:   Sun May 10 21:56:21 2026 -0700
+
+    deprecate ImmutableList
+
+diff --git a/src/werkzeug/datastructures/__init__.py b/src/werkzeug/datastructures/__init__.py
+index 5fb29c68..071ca796 100644
+--- a/src/werkzeug/datastructures/__init__.py
++++ b/src/werkzeug/datastructures/__init__.py
+@@ -17,7 +17,6 @@ from .headers import EnvironHeaders as EnvironHeaders
+ from .headers import Headers as Headers
+ from .mixins import ImmutableDictMixin as ImmutableDictMixin
+ from .mixins import ImmutableHeadersMixin as ImmutableHeadersMixin
+-from .mixins import ImmutableListMixin as ImmutableListMixin
+ from .mixins import ImmutableMultiDictMixin as ImmutableMultiDictMixin
+ from .mixins import UpdateDictMixin as UpdateDictMixin
+ from .range import ContentRange as ContentRange
+@@ -27,7 +26,6 @@ from .structures import CallbackDict as CallbackDict
+ from .structures import CombinedMultiDict as CombinedMultiDict
+ from .structures import HeaderSet as HeaderSet
+ from .structures import ImmutableDict as ImmutableDict
+-from .structures import ImmutableList as ImmutableList
+ from .structures import ImmutableMultiDict as ImmutableMultiDict
+ from .structures import ImmutableTypeConversionDict as ImmutableTypeConversionDict
+ from .structures import iter_multi_items as iter_multi_items
+@@ -50,4 +48,24 @@ def __getattr__(name: str) -> t.Any:
+         )
+         return _CharsetAccept
+ 
++    from . import mixins
++    from . import structures
++
++    alts = {
++        "ImmutableListMixin": (mixins, "collections.abc.Sequence"),
++        "ImmutableList": (structures, "collections.abc.Sequence"),
++    }
++
++    if name in alts:
++        import warnings
++
++        mod, alt = alts[name]
++        warnings.warn(
++            f"The '{name}' class is deprecated and will be removed in"
++            f" Werkzeug 3.3. Use '{alt}' instead.",
++            DeprecationWarning,
++            stacklevel=2,
++        )
++        return getattr(mod, f"_{name}")
++
+     raise AttributeError(name)
+diff --git a/src/werkzeug/datastructures/accept.py b/src/werkzeug/datastructures/accept.py
+index 8cf25166..1756d61d 100644
+--- a/src/werkzeug/datastructures/accept.py
++++ b/src/werkzeug/datastructures/accept.py
+@@ -8,7 +8,6 @@ import typing as t
+ from ..http import dump_options_header
+ from ..http import parse_list_header
+ from ..http import parse_options_header
+-from .structures import ImmutableList
+ 
+ if t.TYPE_CHECKING:
+     import typing_extensions as te
+@@ -16,10 +15,14 @@ if t.TYPE_CHECKING:
+ _q_value_re = re.compile(r"-?[0-9]+(\.[0-9]+)?", re.ASCII)
+ 
+ 
+-class Accept(ImmutableList[tuple[str, float]]):
+-    """An :class:`Accept` object is just a list subclass for lists of
+-    ``(value, quality)`` tuples.  It is automatically sorted by specificity
+-    and quality.
++class Accept(cabc.Sequence[tuple[str, float]]):
++    """A sequence of ``(value: str, quality: float)`` tuples sorted by
++    specificity and quality.
++
++    This class is for the ``Accept-Encoding`` header. The
++    :class:`.MIMEAccept` subclass is used for the ``Accept`` header. The
++    :class:`.LanguageAccept` subclass is used for the ``Accept-Language``
++    header.
+ 
+     All :class:`Accept` objects work similar to a list but provide extra
+     functionality for working with the data.  Containment checks are
+@@ -42,31 +45,24 @@ class Accept(ImmutableList[tuple[str, float]]):
+     >>> a['utf7']
+     0
+ 
+-    .. versionchanged:: 0.5
+-       :class:`Accept` objects are forced immutable now.
++    .. versionchanged:: 3.2
++        Inherits ``Sequence`` instead of ``ImmutableList``.
+ 
+-    .. versionchanged:: 1.0.0
+-       :class:`Accept` internal values are no longer ordered
+-       alphabetically for equal quality tags. Instead the initial
+-       order is preserved.
++    .. versionchanged:: 1.0
++        Items with equal quality preserve initial order instead of being ordered
++        alphabetically.
+ 
++    .. versionchanged:: 0.5
++        Immutability is enforced.
+     """
+ 
+-    def __init__(
+-        self, values: Accept | cabc.Iterable[tuple[str, float]] | None = ()
+-    ) -> None:
++    def __init__(self, values: cabc.Iterable[tuple[str, float]] | None = None) -> None:
+         if values is None:
+-            super().__init__()
+-            self.provided = False
+-        elif isinstance(values, Accept):
+-            self.provided = values.provided
+-            super().__init__(values)
+-        else:
+-            self.provided = True
+-            values = sorted(
+-                values, key=lambda x: (self._specificity(x[0]), x[1]), reverse=True
+-            )
+-            super().__init__(values)
++            values = ()
++
++        self._items = tuple(
++            sorted(values, key=lambda x: (self._specificity(x[0]), x[1]), reverse=True)
++        )
+ 
+     def _specificity(self, value: str) -> tuple[bool, ...]:
+         """Returns a tuple describing the value's specificity."""
+@@ -81,17 +77,17 @@ class Accept(ImmutableList[tuple[str, float]]):
+     @t.overload
+     def __getitem__(self, key: t.SupportsIndex) -> tuple[str, float]: ...
+     @t.overload
+-    def __getitem__(self, key: slice) -> list[tuple[str, float]]: ...
++    def __getitem__(self, key: slice) -> tuple[tuple[str, float]]: ...
+     def __getitem__(
+         self, key: str | t.SupportsIndex | slice
+-    ) -> float | tuple[str, float] | list[tuple[str, float]]:
++    ) -> float | tuple[str, float] | tuple[tuple[str, float]]:
+         """Besides index lookup (getting item n) you can also pass it a string
+         to get the quality for the item.  If the item is not in the list, the
+         returned quality is ``0``.
+         """
+         if isinstance(key, str):
+             return self.quality(key)
+-        return list.__getitem__(self, key)
++        return self._items[key]  # type: ignore[return-value]
+ 
+     def quality(self, key: str) -> float:
+         """Returns the quality of the key.
+@@ -111,6 +107,18 @@ class Accept(ImmutableList[tuple[str, float]]):
+                 return True
+         return False
+ 
++    def __len__(self) -> int:
++        return len(self._items)
++
++    def __iter__(self) -> cabc.Iterator[tuple[str, float]]:
++        return iter(self._items)
++
++    def __eq__(self, other: object) -> bool:
++        if not isinstance(other, self.__class__):
++            return NotImplemented
++
++        return self._items == other._items
++
+     def __repr__(self) -> str:
+         pairs_str = ", ".join(f"({x!r}, {y})" for x, y in self)
+         return f"{type(self).__name__}([{pairs_str}])"
+@@ -129,7 +137,7 @@ class Accept(ImmutableList[tuple[str, float]]):
+                 if self._value_matches(key, item):
+                     return idx
+             raise ValueError(key)
+-        return list.index(self, key)
++        return self._items.index(key)
+ 
+     def find(self, key: str | tuple[str, float]) -> int:
+         """Get the position of an entry or return -1.
+diff --git a/src/werkzeug/datastructures/mixins.py b/src/werkzeug/datastructures/mixins.py
+index 8e00bdad..e0f411e9 100644
+--- a/src/werkzeug/datastructures/mixins.py
++++ b/src/werkzeug/datastructures/mixins.py
+@@ -20,9 +20,13 @@ def _immutable_error(self: t.Any) -> t.NoReturn:
+     raise TypeError(f"{type(self).__name__!r} objects are immutable")
+ 
+ 
+-class ImmutableListMixin:
++class _ImmutableListMixin:
+     """Makes a :class:`list` immutable.
+ 
++    .. deprecated:: 3.2
++        Will be removed in Werkzeug 3.3. Use ``collections.abc.Sequence``
++        instead.
++
+     .. versionadded:: 0.5
+ 
+     :private:
+@@ -315,3 +319,24 @@ class UpdateDictMixin(dict[K, V]):
+         self, other: cabc.Mapping[K, V] | cabc.Iterable[tuple[K, V]]
+     ) -> te.Self:
+         return super().__ior__(other)
++
++
++if not t.TYPE_CHECKING:
++
++    def __getattr__(name: str) -> t.Any:
++        alts = {
++            "ImmutableListMixin": "collections.abc.Sequence",
++        }
++
++        if name in alts:
++            import warnings
++
++            warnings.warn(
++                f"The '{name}' class is deprecated and will be removed in"
++                f" Werkzeug 3.3. Use '{alts[name]}' instead.",
++                DeprecationWarning,
++                stacklevel=2,
++            )
++            return globals()[f"_{name}"]
++
++        raise AttributeError(name)
+diff --git a/src/werkzeug/datastructures/structures.py b/src/werkzeug/datastructures/structures.py
+index 988a9b1a..21fc3dfb 100644
+--- a/src/werkzeug/datastructures/structures.py
++++ b/src/werkzeug/datastructures/structures.py
+@@ -8,8 +8,8 @@ from .. import exceptions
+ from .._internal import _missing
+ from ..http import dump_header
+ from ..http import parse_list_header
++from .mixins import _ImmutableListMixin
+ from .mixins import ImmutableDictMixin
+-from .mixins import ImmutableListMixin
+ from .mixins import ImmutableMultiDictMixin
+ from .mixins import UpdateDictMixin
+ 
+@@ -44,9 +44,13 @@ def iter_multi_items(
+         yield from mapping
+ 
+ 
+-class ImmutableList(ImmutableListMixin, list[V]):  # type: ignore[misc]
++class _ImmutableList(_ImmutableListMixin, list[V]):  # type: ignore[misc]
+     """An immutable :class:`list`.
+ 
++    .. deprecated:: 3.2
++        Will be removed in Werkzeug 3.3. Use ``collections.abc.Sequence``
++        instead.
++
+     .. versionadded:: 0.5
+ 
+     :private:
+@@ -914,3 +918,24 @@ class HeaderSet(cabc.MutableSet[str]):
+ 
+     def __repr__(self) -> str:
+         return f"{type(self).__name__}({self._headers!r})"
++
++
++if not t.TYPE_CHECKING:
++
++    def __getattr__(name: str) -> t.Any:
++        alts = {
++            "ImmutableList": "collections.abc.Sequence",
++        }
++
++        if name in alts:
++            import warnings
++
++            warnings.warn(
++                f"The '{name}' class is deprecated and will be removed in"
++                f" Werkzeug 3.3. Use '{alts[name]}' instead.",
++                DeprecationWarning,
++                stacklevel=2,
++            )
++            return globals()[f"_{name}"]
++
++        raise AttributeError(name)
+diff --git a/src/werkzeug/sansio/request.py b/src/werkzeug/sansio/request.py
+index bc3313ff..90739d83 100644
+--- a/src/werkzeug/sansio/request.py
++++ b/src/werkzeug/sansio/request.py
+@@ -188,11 +188,11 @@ class Request:
+         Otherwise, this only contains :attr:`remote_addr`, or is empty.
+         """
+         if "X-Forwarded-For" in self.headers:
+-            items = parse_list_header(self.headers["X-Forwarded-For"])
++            items = tuple(parse_list_header(self.headers["X-Forwarded-For"]))
+         elif self.remote_addr is not None:
+-            items = [self.remote_addr]
++            items = (self.remote_addr,)
+         else:
+-            items = []
++            items = ()
+ 
+         if self.list_storage_class is not None:
+             import warnings

@@ -1,0 +1,384 @@
+commit e31501bc3b61dd2766176fef5f7f3922e4a9b63f
+Author: David Lord <davidism@gmail.com>
+Date:   Fri Sep 18 07:18:07 2026 -0700
+
+    deprecate `header_property`
+
+diff --git a/src/werkzeug/_header_property.py b/src/werkzeug/_header_property.py
+index 5a6e389c..615a1446 100644
+--- a/src/werkzeug/_header_property.py
++++ b/src/werkzeug/_header_property.py
+@@ -10,6 +10,151 @@ if t.TYPE_CHECKING:
+ 
+     from werkzeug.sansio.response import Response
+ 
++T = t.TypeVar("T")
++
++
++class environ_property(t.Generic[T]):
++    """A property that returns a key from :attr:`.Request.environ`.
++
++    .. deprecated:: 3.2
++        Will be removed in Werkzeug 3.3. Access ``environ`` directly instead.
++    """
++
++    def __init__(
++        self,
++        name: str,
++        default: T | None = None,
++        load_func: t.Callable[[str], T] | None = None,
++        dump_func: t.Callable[[T], str] = str,
++        read_only: bool = True,
++        doc: str | None = None,
++    ) -> None:
++        self.name = name
++        self.default = default
++        self.load_func = load_func
++        self.dump_func = dump_func
++        self.read_only = read_only
++
++        if doc is not None:
++            self.__doc__ = doc
++
++    @t.overload
++    def __get__(self, obj: None, cls: type[t.Any], /) -> te.Self: ...
++    @t.overload
++    def __get__(self, obj: t.Any, cls: type[t.Any] | None = ..., /) -> T: ...
++    def __get__(
++        self, obj: t.Any | None = None, cls: type[t.Any] | None = None, /
++    ) -> T | te.Self:
++        if obj is None:
++            return self
++
++        try:
++            value: t.Any = obj.environ[self.name]
++        except KeyError:
++            value = self.default
++
++        if self.load_func is not None:
++            try:
++                value = self.load_func(value)
++            except (ValueError, TypeError):
++                value = self.default
++
++        return value  # type: ignore[no-any-return]
++
++    def __set__(self, obj: t.Any, value: T) -> None:
++        if self.read_only:
++            raise AttributeError("read only property")
++
++        obj.environ[self.name] = self.dump_func(value)
++
++    def __delete__(self, obj: t.Any) -> None:
++        if self.read_only:
++            raise AttributeError("read only property")
++
++        obj.environ.pop(self.name, None)
++
++    def __repr__(self) -> str:
++        return f"<environ_property {self.name}>"
++
++
++class header_property(t.Generic[T]):
++    """A property that returns a key from ``headers``.
++
++    .. deprecated:: 3.2
++        Will be removed in Werkzeug 3.3. Access ``headers`` directly instead.
++    """
++
++    def __init__(
++        self,
++        name: str,
++        default: T | None = None,
++        load_func: t.Callable[[str], T] | None = None,
++        dump_func: t.Callable[[T], str | None] = str,
++        read_only: bool = False,
++        doc: str | None = None,
++    ) -> None:
++        self.name = name
++        self.default = default
++        self.load_func = load_func
++        self.dump_func = dump_func
++        self.read_only = read_only
++
++        if doc is not None:
++            self.__doc__ = doc
++
++    @t.overload
++    def __get__(self, obj: None, cls: type[t.Any], /) -> te.Self: ...
++    @t.overload
++    def __get__(self, obj: t.Any, cls: type[t.Any] | None = ..., /) -> T: ...
++    def __get__(
++        self, obj: t.Any | None = None, cls: type[t.Any] | None = None, /
++    ) -> T | te.Self:
++        if obj is None:
++            return self
++
++        try:
++            value: t.Any = obj.headers[self.name]
++        except KeyError:
++            value = self.default
++
++        if self.load_func is not None:
++            try:
++                value = self.load_func(value)
++            except (ValueError, TypeError):
++                value = self.default
++
++        if self.read_only:
++            # Cache to avoid repeated calls.
++            obj.__dict__[self.name] = value
++
++        return value  # type: ignore[no-any-return]
++
++    def __set__(self, obj: t.Any, value: T | None) -> None:
++        if self.read_only:
++            raise AttributeError("read only property")
++
++        if value is None:
++            del obj.headers[self.name]
++            return
++
++        result = self.dump_func(value)
++
++        if not result:
++            del obj.headers[self.name]
++            return
++
++        obj.headers[self.name] = result
++
++    def __delete__(self, obj: t.Any) -> None:
++        if self.read_only:
++            # Clear the cache.
++            obj.__dict__.pop(self.name, None)
++        else:
++            del obj.headers[self.name]
++
++    def __repr__(self) -> str:
++        return f"<header_property {self.name}>"
++
+ 
+ class _DSProto(t.Protocol):
+     _on_update: t.Callable[[te.Self], None] | None
+diff --git a/src/werkzeug/sansio/request.py b/src/werkzeug/sansio/request.py
+index da77f3db..02dacf8d 100644
+--- a/src/werkzeug/sansio/request.py
++++ b/src/werkzeug/sansio/request.py
+@@ -5,6 +5,7 @@ import typing as t
+ from datetime import datetime
+ from urllib.parse import parse_qsl
+ 
++from .._header_property import header_property
+ from ..datastructures import Accept
+ from ..datastructures import Authorization
+ from ..datastructures import ETags
+@@ -24,7 +25,6 @@ from ..http import SecFetchMode
+ from ..http import SecFetchSite
+ from ..user_agent import _UserAgent
+ from ..utils import cached_property
+-from ..utils import header_property
+ from .http import parse_cookie
+ from .utils import get_content_length
+ from .utils import get_current_url
+diff --git a/src/werkzeug/sansio/response.py b/src/werkzeug/sansio/response.py
+index 2158eb8f..de2209b6 100644
+--- a/src/werkzeug/sansio/response.py
++++ b/src/werkzeug/sansio/response.py
+@@ -5,6 +5,7 @@ from datetime import datetime
+ from datetime import timedelta
+ from http import HTTPStatus
+ 
++from .._header_property import header_property
+ from .._header_property import make_structure_on_update
+ from .._header_property import structure_property
+ from ..datastructures import CallbackDict
+@@ -29,7 +30,6 @@ from ..http import parse_options_header
+ from ..http import quote_etag
+ from ..http import unquote_etag
+ from ..utils import get_content_type
+-from ..utils import header_property
+ 
+ 
+ class Response:
+diff --git a/src/werkzeug/utils.py b/src/werkzeug/utils.py
+index bce0f2bf..07c1eb3f 100644
+--- a/src/werkzeug/utils.py
++++ b/src/werkzeug/utils.py
+@@ -121,145 +121,6 @@ class cached_property(property, t.Generic[T]):
+             setattr(obj, self.slot_name, _missing)
+ 
+ 
+-class _environ_property(t.Generic[T]):
+-    """A property that returns a key from :attr:`.Request.environ`.
+-
+-    .. deprecated:: 3.2
+-        Will be removed in Werkzeug 3.3. Access ``environ`` directly instead.
+-    """
+-
+-    def __init__(
+-        self,
+-        name: str,
+-        default: T | None = None,
+-        load_func: t.Callable[[str], T] | None = None,
+-        dump_func: t.Callable[[T], str] = str,
+-        read_only: bool = True,
+-        doc: str | None = None,
+-    ) -> None:
+-        self.name = name
+-        self.default = default
+-        self.load_func = load_func
+-        self.dump_func = dump_func
+-        self.read_only = read_only
+-
+-        if doc is not None:
+-            self.__doc__ = doc
+-
+-    @t.overload
+-    def __get__(self, obj: None, cls: type[t.Any], /) -> te.Self: ...
+-    @t.overload
+-    def __get__(self, obj: t.Any, cls: type[t.Any] | None = ..., /) -> T: ...
+-    def __get__(
+-        self, obj: t.Any | None = None, cls: type[t.Any] | None = None, /
+-    ) -> T | te.Self:
+-        if obj is None:
+-            return self
+-
+-        try:
+-            value: t.Any = obj.environ[self.name]
+-        except KeyError:
+-            value = self.default
+-
+-        if self.load_func is not None:
+-            try:
+-                value = self.load_func(value)
+-            except (ValueError, TypeError):
+-                value = self.default
+-
+-        return value  # type: ignore[no-any-return]
+-
+-    def __set__(self, obj: t.Any, value: T) -> None:
+-        if self.read_only:
+-            raise AttributeError("read only property")
+-
+-        obj.environ[self.name] = self.dump_func(value)
+-
+-    def __delete__(self, obj: t.Any) -> None:
+-        if self.read_only:
+-            raise AttributeError("read only property")
+-
+-        obj.environ.pop(self.name, None)
+-
+-    def __repr__(self) -> str:
+-        return f"<environ_property {self.name}>"
+-
+-
+-class header_property(t.Generic[T]):
+-    """A property that returns a key from ``headers``."""
+-
+-    def __init__(
+-        self,
+-        name: str,
+-        default: T | None = None,
+-        load_func: t.Callable[[str], T] | None = None,
+-        dump_func: t.Callable[[T], str | None] = str,
+-        read_only: bool = False,
+-        doc: str | None = None,
+-    ) -> None:
+-        self.name = name
+-        self.default = default
+-        self.load_func = load_func
+-        self.dump_func = dump_func
+-        self.read_only = read_only
+-
+-        if doc is not None:
+-            self.__doc__ = doc
+-
+-    @t.overload
+-    def __get__(self, obj: None, cls: type[t.Any], /) -> te.Self: ...
+-    @t.overload
+-    def __get__(self, obj: t.Any, cls: type[t.Any] | None = ..., /) -> T: ...
+-    def __get__(
+-        self, obj: t.Any | None = None, cls: type[t.Any] | None = None, /
+-    ) -> T | te.Self:
+-        if obj is None:
+-            return self
+-
+-        try:
+-            value: t.Any = obj.headers[self.name]
+-        except KeyError:
+-            value = self.default
+-
+-        if self.load_func is not None:
+-            try:
+-                value = self.load_func(value)
+-            except (ValueError, TypeError):
+-                value = self.default
+-
+-        if self.read_only:
+-            # Cache to avoid repeated calls.
+-            obj.__dict__[self.name] = value
+-
+-        return value  # type: ignore[no-any-return]
+-
+-    def __set__(self, obj: t.Any, value: T | None) -> None:
+-        if self.read_only:
+-            raise AttributeError("read only property")
+-
+-        if value is None:
+-            del obj.headers[self.name]
+-            return
+-
+-        result = self.dump_func(value)
+-
+-        if not result:
+-            del obj.headers[self.name]
+-            return
+-
+-        obj.headers[self.name] = result
+-
+-    def __delete__(self, obj: t.Any) -> None:
+-        if self.read_only:
+-            # Clear the cache.
+-            obj.__dict__.pop(self.name, None)
+-        else:
+-            del obj.headers[self.name]
+-
+-    def __repr__(self) -> str:
+-        return f"<header_property {self.name}>"
+-
+-
+ # https://cgit.freedesktop.org/xdg/shared-mime-info/tree/freedesktop.org.xml.in
+ # https://www.iana.org/assignments/media-types/media-types.xhtml
+ # Types listed in the XDG mime info that have a charset in the IANA registration.
+@@ -817,15 +678,28 @@ class ImportStringError(ImportError):
+ if not t.TYPE_CHECKING:
+ 
+     def __getattr__(name: str) -> t.Any:
++        import warnings
++
+         if name == "environ_property":
+-            import warnings
++            from ._header_property import environ_property
+ 
+             warnings.warn(
+                 "'environ_property' is deprecated and will be removed in"
+-                " Werkzeug 3.3. Access 'request.environ' directly instead.",
++                " Werkzeug 3.3. Access 'environ' directly instead.",
++                DeprecationWarning,
++                stacklevel=2,
++            )
++            return environ_property
++
++        if name == "header_property":
++            from ._header_property import header_property
++
++            warnings.warn(
++                "'header_property' is deprecated and will be removed in"
++                " Werkzeug 3.3. Access 'headers' directly instead.",
+                 DeprecationWarning,
+                 stacklevel=2,
+             )
+-            return _environ_property
++            return header_property
+ 
+         raise AttributeError(name)

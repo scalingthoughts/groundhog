@@ -1,0 +1,511 @@
+commit 01ff541b12763934057941937f0fbd8fa46db21c
+Author: David Lord <davidism@gmail.com>
+Date:   Mon Sep 21 11:25:06 2026 -0700
+
+    add ETag structured header class
+
+diff --git a/src/werkzeug/_header_property.py b/src/werkzeug/_header_property.py
+index e6f67c15..2e97cc66 100644
+--- a/src/werkzeug/_header_property.py
++++ b/src/werkzeug/_header_property.py
+@@ -160,7 +160,7 @@ class _DSProto(t.Protocol):
+     _on_update: t.Callable[[te.Self], None] | None
+ 
+     @classmethod
+-    def from_header(cls, value: str | None) -> te.Self: ...
++    def from_header(cls, value: str | None) -> te.Self | None: ...
+ 
+     def to_header(self) -> str: ...
+ 
+@@ -201,7 +201,7 @@ class structure_property(t.Generic[_DS]):
+         if cls is HeaderSet:
+             self.fset = make_set_header_set(key)
+ 
+-    def register_setter(self, fset: t.Callable[[Response, _DS], None]) -> te.Self:
++    def register_setter(self, fset: t.Callable[[Response, t.Any], None]) -> te.Self:
+         """Use this setter function instead of the built-in behavior. This will
+         only be triggered if the value is not ``None`` or false. It must handle
+         setting ``headers`` and ``_on_update``.
+@@ -222,11 +222,13 @@ class structure_property(t.Generic[_DS]):
+         if obj is None:
+             return self
+ 
+-        value = self.cls.from_header(obj.headers.get(self.key))
++        if (value := self.cls.from_header(obj.headers.get(self.key))) is None:
++            return None  # type: ignore[return-value]
++
+         value._on_update = make_structure_on_update(obj, self.key, self.cls)
+         return value
+ 
+-    def __set__(self, obj: Response, value: _DS | None) -> None:
++    def __set__(self, obj: Response, value: _DS | t.Any | None) -> None:
+         if not value:
+             del obj.headers[self.key]
+         elif self.deprecate_str and isinstance(value, str):
+diff --git a/src/werkzeug/datastructures/__init__.py b/src/werkzeug/datastructures/__init__.py
+index 32d05efa..e3ed2ebe 100644
+--- a/src/werkzeug/datastructures/__init__.py
++++ b/src/werkzeug/datastructures/__init__.py
+@@ -10,6 +10,7 @@ from .auth import WWWAuthenticate as WWWAuthenticate
+ from .cache_control import RequestCacheControl as RequestCacheControl
+ from .cache_control import ResponseCacheControl as ResponseCacheControl
+ from .csp import ContentSecurityPolicy as ContentSecurityPolicy
++from .etag import ETag as ETag
+ from .etag import ETagSet as ETagSet
+ from .file_storage import FileMultiDict as FileMultiDict
+ from .file_storage import FileStorage as FileStorage
+diff --git a/src/werkzeug/datastructures/etag.py b/src/werkzeug/datastructures/etag.py
+index 836767e5..2f176ee3 100644
+--- a/src/werkzeug/datastructures/etag.py
++++ b/src/werkzeug/datastructures/etag.py
+@@ -8,6 +8,92 @@ if t.TYPE_CHECKING:
+     import typing_extensions as te
+ 
+ 
++class ETag:
++    """A parsed ETag value.
++
++    Set :attr:`.Response.etag` to an instance to set the header. Modifying the
++    instance will update the header.
++
++    .. versionadded:: 3.2
++    """
++
++    _on_update: t.Callable[[ETag], None] | None = None
++
++    def __init__(self, value: str, weak: bool = False) -> None:
++        self._value = value
++        self._weak = weak
++
++    def _trigger_on_update(self) -> None:
++        if self._on_update is not None:
++            self._on_update(self)
++
++    @property
++    def value(self) -> str:
++        """The unquoted value."""
++        return self._value
++
++    @value.setter
++    def value(self, value: str) -> None:
++        self._value = value
++        self._trigger_on_update()
++
++    @property
++    def weak(self) -> bool:
++        """Whether the weak marker is present."""
++        return self._weak
++
++    @weak.setter
++    def weak(self, value: bool) -> None:
++        self._weak = value
++        self._trigger_on_update()
++
++    @classmethod
++    def from_header(cls, value: str | None) -> te.Self | None:
++        """Parse a quoted ETag value and create an instance of this class, or
++        ``None`` if the value is empty or invalid.
++        """
++
++        if not value:
++            return None
++
++        weak = False
++        start = 0
++
++        if value.startswith(("W/", "w/")):
++            weak = True
++            start = 2
++
++        if not (value.startswith('"', start) and value.endswith('"', start)):
++            # invalid, value must be quoted
++            return None
++
++        return cls(value[start + 1 : -1], weak)
++
++    def to_header(self) -> str:
++        if not self.value or '"' in self.value:
++            return ""
++
++        if self.weak:
++            return f'W/"{self.value}"'
++
++        return f'"{self.value}"'
++
++    def __bool__(self) -> bool:
++        return bool(self._value)
++
++    def __eq__(self, value: object, /) -> bool:
++        if not isinstance(value, type(self)):
++            return NotImplemented
++
++        return self._value == value._value and self._weak == value._weak
++
++    def __str__(self) -> str:
++        return self.to_header()
++
++    def __repr__(self) -> str:
++        return f"<ETag {self.value!r} {'weak' if self.weak else 'strong'}>"
++
++
+ _etag_re = re.compile(
+     r"""
+     [ \t]*  # ignore leading space
+@@ -105,17 +191,13 @@ class ETagSet(cabc.Collection[str]):
+ 
+         :param etag: The raw, quoted value to check.
+         """
+-        from ..http import unquote_etag
+-
+-        value, weak = unquote_etag(etag)
+-
+-        if value is None or weak is None:
++        if (value := ETag.from_header(etag)) is None:
+             return False
+ 
+-        if weak:
+-            return self.contains_weak(value)
++        if value.weak:
++            return self.contains_weak(value.value)
+ 
+-        return self.contains(value)
++        return self.contains(value.value)
+ 
+     @classmethod
+     def from_header(cls, value: str | None) -> te.Self:
+diff --git a/src/werkzeug/datastructures/range.py b/src/werkzeug/datastructures/range.py
+index b53f057a..92cfaea6 100644
+--- a/src/werkzeug/datastructures/range.py
++++ b/src/werkzeug/datastructures/range.py
+@@ -8,8 +8,7 @@ from .._internal import _plain_int
+ from ..http import http_date
+ from ..http import is_byte_range_valid
+ from ..http import parse_date
+-from ..http import quote_etag
+-from ..http import unquote_etag
++from .etag import ETag
+ 
+ if t.TYPE_CHECKING:
+     import typing_extensions as te
+@@ -49,19 +48,19 @@ class IfRange:
+         if (date := parse_date(value)) is not None:
+             return cls(date=date)
+ 
+-        value, weak = unquote_etag(value)
+-
+-        if weak:
++        if (etag := ETag.from_header(value)) is None or etag.weak:
+             return cls()
+ 
+-        return cls(etag=value)
++        return cls(etag=etag.value)
+ 
+     def to_header(self) -> str:
+         """Convert to an ``If-Range`` header value."""
+         if self.date is not None:
+             return http_date(self.date)
++
+         if self.etag is not None:
+-            return quote_etag(self.etag)
++            return ETag(self.etag).to_header()
++
+         return ""
+ 
+     def __bool__(self) -> bool:
+diff --git a/src/werkzeug/http.py b/src/werkzeug/http.py
+index 50cba4b0..ae901fee 100644
+--- a/src/werkzeug/http.py
++++ b/src/werkzeug/http.py
+@@ -1031,23 +1031,22 @@ def quote_etag(etag: str, weak: bool = False) -> str:
+ 
+     :param etag: The ETag to quote.
+     :param weak: Add a weak marker to the quoted value.
+-    """
+-    if '"' in etag:
+-        raise ValueError("Unquoted ETag value cannot contain double-quote character.")
+ 
+-    if weak:
+-        return f'W/"{etag}"'
++    .. deprecated:: 3.2
++        Will be removed in Werkzeug 3.3. Use ``ETag.to_header`` instead.
++    """
++    import warnings
+ 
+-    return f'"{etag}"'
++    warnings.warn(
++        "'quote_etag' is deprecated and will be removed in Werkzeug 3.3. Use"
++        " 'ETag.to_header' instead.",
++        DeprecationWarning,
++        stacklevel=2,
++    )
++    return ds.ETag(etag, weak).to_header()
+ 
+ 
+-@t.overload
+-def unquote_etag(etag: str) -> tuple[str, bool] | tuple[None, None]: ...
+-@t.overload
+-def unquote_etag(etag: None) -> tuple[None, None]: ...
+-def unquote_etag(
+-    etag: str | None,
+-) -> tuple[str, bool] | tuple[None, None]:
++def unquote_etag(etag: str | None) -> tuple[str, bool] | tuple[None, None]:
+     """Parse a valid single ETag. A valid ETag must be quoted and may have an
+     optional weak ``W/`` prefix.
+ 
+@@ -1066,24 +1065,25 @@ def unquote_etag(
+     :return: A tuple ``(value, weak)``, or ``(None, None)`` if the
+         value is empty or invalid.
+ 
++    .. deprecated:: 3.2
++        Will be removed in Werkzeug 3.3. Use ``ETag.from_header`` instead.
++
+     .. versionchanged:: 3.2
+         Does not accept invalid unquoted values.
+     """
+-    if not etag:
+-        return None, None
+-
+-    weak = False
+-    start = 0
++    import warnings
+ 
+-    if etag.startswith(("W/", "w/")):
+-        weak = True
+-        start = 2
++    warnings.warn(
++        "'unquote_etag' is deprecated and will be removed in Werkzeug 3.3. Use"
++        " 'ETag.from_header' instead.",
++        DeprecationWarning,
++        stacklevel=2,
++    )
+ 
+-    if not (etag.startswith('"', start) and etag.endswith('"', start)):
+-        # invalid, value must be quoted
++    if (result := ds.ETag.from_header(etag)) is None:
+         return None, None
+ 
+-    return etag[start + 1 : -1], weak
++    return result.value, result.weak
+ 
+ 
+ def _parse_etags(value: str | None) -> ds.ETagSet:
+diff --git a/src/werkzeug/middleware/shared_data.py b/src/werkzeug/middleware/shared_data.py
+index 4d3655bd..83a92eca 100644
+--- a/src/werkzeug/middleware/shared_data.py
++++ b/src/werkzeug/middleware/shared_data.py
+@@ -25,7 +25,6 @@ from zlib import adler32
+ 
+ from ..http import http_date
+ from ..http import is_resource_modified
+-from ..http import quote_etag
+ from ..security import safe_join
+ from ..utils import get_content_type
+ from ..wsgi import get_path_info
+@@ -219,8 +218,14 @@ class SharedDataMiddleware:
+ 
+         return loader
+ 
+-    def generate_etag(self, mtime: datetime, file_size: int, real_filename: str) -> str:
+-        fn_str = os.fsencode(real_filename)
++    def generate_etag(
++        self, mtime: datetime, file_size: int, real_filename: str | None
++    ) -> str:
++        if real_filename is None:
++            fn_str = b""
++        else:
++            fn_str = os.fsencode(real_filename)
++
+         timestamp = mtime.timestamp()
+         checksum = adler32(fn_str) & 0xFFFFFFFF
+         return f"wzsdm-{timestamp}-{file_size}-{checksum}"
+@@ -258,7 +263,7 @@ class SharedDataMiddleware:
+ 
+         if self.cache:
+             timeout = self.cache_timeout
+-            etag = quote_etag(self.generate_etag(mtime, file_size, real_filename))  # type: ignore
++            etag = f'"{self.generate_etag(mtime, file_size, real_filename)}"'
+             headers += [
+                 ("ETag", etag),
+                 ("Cache-Control", f"max-age={timeout}, public"),
+diff --git a/src/werkzeug/sansio/http.py b/src/werkzeug/sansio/http.py
+index 14d7c6e6..0e7d092c 100644
+--- a/src/werkzeug/sansio/http.py
++++ b/src/werkzeug/sansio/http.py
+@@ -5,9 +5,9 @@ import typing as t
+ from datetime import datetime
+ 
+ from .._internal import _dt_as_utc
++from ..datastructures.etag import ETag
+ from ..http import generate_etag
+ from ..http import parse_date
+-from ..http import unquote_etag
+ 
+ 
+ def is_resource_modified(
+@@ -67,24 +67,22 @@ def is_resource_modified(
+         unmodified = True
+ 
+     if etag:
+-        etag, _ = unquote_etag(etag)
+-
+-        if etag is None:
++        if (parsed_etag := ETag.from_header(etag)) is None:
+             unmodified = False
+         elif if_range is not None and if_range.etag is not None:
+-            unmodified = if_range.etag == etag
++            unmodified = if_range.etag == parsed_etag.value
+         else:
+             # https://tools.ietf.org/html/rfc7232#section-3.2
+             # "A recipient MUST use the weak comparison function when comparing
+             # entity-tags for If-None-Match"
+             if if_none_match := ds.ETagSet.from_header(http_if_none_match):
+-                unmodified = if_none_match.contains_weak(etag)
++                unmodified = if_none_match.contains_weak(parsed_etag.value)
+ 
+             # https://tools.ietf.org/html/rfc7232#section-3.1
+             # "Origin server MUST use the strong comparison function when
+             # comparing entity-tags for If-Match"
+             if if_match := ds.ETagSet.from_header(http_if_match):
+-                unmodified = not if_match.is_strong(etag)
++                unmodified = not if_match.contains(parsed_etag.value)
+ 
+     return not unmodified
+ 
+diff --git a/src/werkzeug/sansio/response.py b/src/werkzeug/sansio/response.py
+index 01303d78..16301b20 100644
+--- a/src/werkzeug/sansio/response.py
++++ b/src/werkzeug/sansio/response.py
+@@ -8,13 +8,14 @@ from http import HTTPStatus
+ from .._header_property import header_property
+ from .._header_property import make_structure_on_update
+ from .._header_property import structure_property
+-from ..datastructures import CallbackDict
+-from ..datastructures import ContentRange
+-from ..datastructures import ContentSecurityPolicy
+-from ..datastructures import Headers
+-from ..datastructures import HeaderSet
+-from ..datastructures import ResponseCacheControl
+-from ..datastructures import WWWAuthenticate
++from ..datastructures.auth import WWWAuthenticate
++from ..datastructures.cache_control import ResponseCacheControl
++from ..datastructures.csp import ContentSecurityPolicy
++from ..datastructures.etag import ETag
++from ..datastructures.headers import Headers
++from ..datastructures.range import ContentRange
++from ..datastructures.set import HeaderSet
++from ..datastructures.structures import CallbackDict
+ from ..http import _dump_retry_after
+ from ..http import _load_retry_after
+ from ..http import COEP
+@@ -27,8 +28,6 @@ from ..http import http_date
+ from ..http import parse_age
+ from ..http import parse_date
+ from ..http import parse_options_header
+-from ..http import quote_etag
+-from ..http import unquote_etag
+ from ..utils import get_content_type
+ 
+ 
+@@ -576,15 +575,67 @@ class Response:
+         """,
+     )
+ 
++    etag = structure_property[ETag](
++        "ETag",
++        ETag,
++        doc="""The ``ETag`` header. A hash that identifies the state of the
++        resource for use in conditional requests.
++
++        A :class:`.ETag`, or ``None`` if not set. Modifying the instance updates
++        the header, but it is more efficient to set a new instance. Set to an
++        ``ETag``, or a ``(value, weak)`` tuple, or a ``str`` meaning
++        ``(value, False)``. Set to ``None`` or use ``del`` to unset the header.
++
++        .. versionadded:: 3.2
++        """,
++    )
++
++    @etag.register_setter
++    def _set_etag(self, value: ETag | tuple[str, bool] | str) -> None:
++        if isinstance(value, str):
++            value = ETag(value)
++        elif isinstance(value, tuple):
++            value = ETag(*value)
++
++        self.headers["ETag"] = value.to_header()
++        value._on_update = make_structure_on_update(self, "ETag", ETag)
++
+     def set_etag(self, etag: str, weak: bool = False) -> None:
+-        """Set the ETag, and override the old one if there was one."""
+-        self.headers["ETag"] = quote_etag(etag, weak)
++        """Set the ``ETag`` header.
++
++        .. deprecated:: 3.2
++            Will be removed in Werkzeug 3.3. Use ``etag`` instead.
++        """
++        import warnings
++
++        warnings.warn(
++            "'set_etag' is deprecated and will be removed in Werkzeug 3.3."
++            " Use 'etag' instead.",
++            DeprecationWarning,
++            stacklevel=2,
++        )
++        self.etag = ETag(etag, weak)
+ 
+     def get_etag(self) -> tuple[str, bool] | tuple[None, None]:
+-        """Return a tuple in the form ``(etag, is_weak)``.  If there is no
+-        ETag the return value is ``(None, None)``.
++        """The ``ETag`` header as ``(value, weak)``, or ``(None, None)`` if not
++        set.
++
++        .. deprecated:: 3.2
++            Will be removed in Werkzeug 3.3. Use ``etag`` instead.
+         """
+-        return unquote_etag(self.headers.get("ETag"))
++        import warnings
++
++        warnings.warn(
++            "'get_etag' is deprecated and will be removed in Werkzeug 3.3."
++            " Use 'etag' instead.",
++            DeprecationWarning,
++            stacklevel=2,
++        )
++
++        if (result := self.etag) is None:
++            return None, None
++
++        return result.value, result.weak
+ 
+     accept_ranges = header_property[str | None](
+         "Accept-Ranges",
+diff --git a/src/werkzeug/utils.py b/src/werkzeug/utils.py
+index 5aca5cd1..c6760b85 100644
+--- a/src/werkzeug/utils.py
++++ b/src/werkzeug/utils.py
+@@ -497,10 +497,10 @@ def send_file(
+         rv.expires = int(time() + max_age)  # type: ignore
+ 
+     if isinstance(etag, str):
+-        rv.set_etag(etag)
++        rv.etag = etag
+     elif etag and path is not None:
+         check = adler32(path.encode()) & 0xFFFFFFFF
+-        rv.set_etag(f"{mtime}-{size}-{check}")
++        rv.etag = f"{mtime}-{size}-{check}"
+ 
+     if conditional:
+         try:
+diff --git a/src/werkzeug/wrappers/response.py b/src/werkzeug/wrappers/response.py
+index ae929c83..b964081c 100644
+--- a/src/werkzeug/wrappers/response.py
++++ b/src/werkzeug/wrappers/response.py
+@@ -807,7 +807,7 @@ class Response(_SansIOResponse):
+             Use SHA-1.
+         """
+         if overwrite or "ETag" not in self.headers:
+-            self.set_etag(generate_etag(self.get_data()), weak)
++            self.etag = generate_etag(self.get_data()), weak
+ 
+ 
+ class ResponseStream:

@@ -1,0 +1,13 @@
+diff --git a/src/click/exceptions.py b/src/click/exceptions.py
+index 71bb263..c7397e4 100644
+--- a/src/click/exceptions.py
++++ b/src/click/exceptions.py
+@@ -224,7 +224,7 @@ class NoSuchOption(UsageError):
+         ctx: Context | None = None,
+     ) -> None:
+         if message is None:
+-            message = _("No such option: {name}").format(name=option_name)
++            message = _("No such option {name!r}.").format(name=option_name)
+ 
+         super().__init__(message, ctx)
+         self.option_name = option_name

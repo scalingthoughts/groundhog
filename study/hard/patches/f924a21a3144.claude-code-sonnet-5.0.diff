@@ -1,0 +1,13 @@
+diff --git a/rich/cells.py b/rich/cells.py
+index ab343d3..f3ef148 100644
+--- a/rich/cells.py
++++ b/rich/cells.py
+@@ -222,7 +222,7 @@ def _split_text(
+ 
+     while True:
+         if left_size == cell_position:
+-            split_index = spans[offset][0]
++            split_index = spans[offset][0] if offset < len(spans) else len(text)
+             return text[:split_index], text[split_index:]
+         if left_size < cell_position:
+             start, end, cell_size = spans[offset]

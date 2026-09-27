@@ -1,0 +1,8 @@
+1 models x 2 tasks x 1 repeats = 2 attempts
+resuming: 0 already recorded, 2 to run
+
+claude-code:sonnet-5             [1/2] Graceful upgrade path for 0.28. (#                 PASS   168.4s  
+claude-code:sonnet-5             [2/2] Add the 'proxy' parameter and depr                 PASS   267.8s  
+                                 -> 2/2
+
+2 attempts -> study/hard/sonnet-5-httpx.jsonl

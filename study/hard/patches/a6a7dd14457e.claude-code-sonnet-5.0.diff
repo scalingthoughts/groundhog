@@ -1,0 +1,77 @@
+diff --git a/src/werkzeug/routing/map.py b/src/werkzeug/routing/map.py
+index f757d59..d03caf5 100644
+--- a/src/werkzeug/routing/map.py
++++ b/src/werkzeug/routing/map.py
+@@ -66,6 +66,11 @@ class Map:
+                           feature and disables the subdomain one.  If
+                           enabled the `host` parameter to rules is used
+                           instead of the `subdomain` one.
++    :param subdomain_matching: if set to `False` the mapping will not try
++                          to match the current subdomain against the
++                          configured server name and will always assume
++                          the `default_subdomain`. Has no effect if
++                          `host_matching` is enabled.
+ 
+     .. versionchanged:: 3.0
+         The ``charset`` and ``encoding_errors`` parameters were removed.
+@@ -102,6 +107,7 @@ class Map:
+         sort_parameters: bool = False,
+         sort_key: t.Callable[[t.Any], t.Any] | None = None,
+         host_matching: bool = False,
++        subdomain_matching: bool = True,
+     ) -> None:
+         self._matcher = StateMachineMatcher(merge_slashes)
+         self._rules_by_endpoint: dict[t.Any, list[Rule]] = {}
+@@ -112,6 +118,7 @@ class Map:
+         self.strict_slashes = strict_slashes
+         self.redirect_defaults = redirect_defaults
+         self.host_matching = host_matching
++        self.subdomain_matching = subdomain_matching and not host_matching
+ 
+         self.converters = self.default_converters.copy()
+         if converters:
+@@ -319,24 +326,27 @@ class Map:
+                 server_name = server_name[:-4]
+ 
+         if subdomain is None and not self.host_matching:
+-            cur_server_name = wsgi_server_name.split(".")
+-            real_server_name = server_name.split(".")
+-            offset = -len(real_server_name)
+-
+-            if cur_server_name[offset:] != real_server_name:
+-                # This can happen even with valid configs if the server was
+-                # accessed directly by IP address under some situations.
+-                # Instead of raising an exception like in Werkzeug 0.7 or
+-                # earlier we go by an invalid subdomain which will result
+-                # in a 404 error on matching.
+-                warnings.warn(
+-                    f"Current server name {wsgi_server_name!r} doesn't match configured"
+-                    f" server name {server_name!r}",
+-                    stacklevel=2,
+-                )
+-                subdomain = "<invalid>"
++            if not self.subdomain_matching:
++                subdomain = self.default_subdomain
+             else:
+-                subdomain = ".".join(filter(None, cur_server_name[:offset]))
++                cur_server_name = wsgi_server_name.split(".")
++                real_server_name = server_name.split(".")
++                offset = -len(real_server_name)
++
++                if cur_server_name[offset:] != real_server_name:
++                    # This can happen even with valid configs if the server was
++                    # accessed directly by IP address under some situations.
++                    # Instead of raising an exception like in Werkzeug 0.7 or
++                    # earlier we go by the default subdomain which will result
++                    # in a 404 error on matching if it doesn't match any rule.
++                    warnings.warn(
++                        f"Current server name {wsgi_server_name!r} doesn't match configured"
++                        f" server name {server_name!r}",
++                        stacklevel=2,
++                    )
++                    subdomain = self.default_subdomain
++                else:
++                    subdomain = ".".join(filter(None, cur_server_name[:offset]))
+ 
+         def _get_wsgi_string(name: str) -> str | None:
+             val = env.get(name)

@@ -1,0 +1,160 @@
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 04e7f1d..a9c5eac 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -100,6 +100,52 @@ class StreamMixer:
+         self.stderr: io.BytesIO = BytesIOCopy(copy_to=self.output)
+ 
+ 
++class _FDCapturingBytesIO(BytesIOCopy):
++    """Like :class:`BytesIOCopy`, but also pulls in whatever has been
++    written to a redirected OS-level file descriptor the first time
++    :meth:`getvalue` is called.
++
++    This lets writes that bypass ``sys.stdout``/``sys.stderr`` entirely
++    (``os.write``, C extensions, stale stream references opened directly
++    on the fd) show up alongside the normal Python-level writes.
++
++    .. versionadded:: 8.4
++    """
++
++    def __init__(self, copy_to: io.BytesIO, fd_file: t.IO[bytes]) -> None:
++        super().__init__(copy_to)
++        self._fd_file = fd_file
++        self._fd_pos = 0
++
++    def getvalue(self) -> bytes:
++        self._fd_file.seek(self._fd_pos)
++        pending = self._fd_file.read()
++        self._fd_pos = self._fd_file.tell()
++
++        if pending:
++            self.write(pending)
++
++        return super().getvalue()
++
++
++def _redirect_fd(target_fd: int) -> tuple[int, t.IO[bytes]]:
++    """Redirect ``target_fd`` to a new temporary file, returning a saved
++    duplicate of the original descriptor and the temporary file that
++    ``target_fd`` now points to.
++    """
++    saved_fd = os.dup(target_fd)
++    tmp_file = tempfile.TemporaryFile()
++    os.dup2(tmp_file.fileno(), target_fd)
++    return saved_fd, tmp_file
++
++
++def _restore_fd(target_fd: int, saved_fd: int, tmp_file: t.IO[bytes]) -> None:
++    """Undo :func:`_redirect_fd`."""
++    os.dup2(saved_fd, target_fd)
++    os.close(saved_fd)
++    tmp_file.close()
++
++
+ class _NamedTextIOWrapper(io.TextIOWrapper):
+     """A :class:`~io.TextIOWrapper` with custom ``name`` and ``mode``
+     that does not close its underlying buffer.
+@@ -272,6 +318,16 @@ class CliRunner:
+                        will automatically echo the input.
+     :param catch_exceptions: Whether to catch any exceptions other than
+                              ``SystemExit`` when running :meth:`~CliRunner.invoke`.
++    :param capture: how to capture output. ``"sys"`` (the default) replaces
++                    ``sys.stdout``/``sys.stderr`` with in-memory buffers,
++                    which is fast but misses writes that bypass those
++                    objects, such as ``os.write`` or C-level writes.
++                    ``"fd"`` additionally redirects the underlying OS file
++                    descriptors, so such writes are captured too. ``"fd"``
++                    is not supported on Windows.
++
++    .. versionadded:: 8.4
++        Added the ``capture`` parameter.
+ 
+     .. versionchanged:: 8.2
+         Added the ``catch_exceptions`` parameter.
+@@ -286,11 +342,19 @@ class CliRunner:
+         env: cabc.Mapping[str, str | None] | None = None,
+         echo_stdin: bool = False,
+         catch_exceptions: bool = True,
++        capture: str = "sys",
+     ) -> None:
++        if capture not in ("sys", "fd"):
++            raise ValueError(f"capture must be 'sys' or 'fd', got {capture!r}")
++
++        if capture == "fd" and sys.platform == "win32":
++            raise ValueError("capture='fd' is not supported on Windows")
++
+         self.charset = charset
+         self.env: cabc.Mapping[str, str | None] = env or {}
+         self.echo_stdin = echo_stdin
+         self.catch_exceptions = catch_exceptions
++        self.capture = capture
+ 
+     def get_default_prog_name(self, cli: Command) -> str:
+         """Given a command object it will return the default program name
+@@ -355,19 +419,24 @@ class CliRunner:
+ 
+         stream_mixer = StreamMixer()
+ 
+-        # Preserve the original file descriptors so that C-level
+-        # consumers (faulthandler, subprocess, etc.) can still obtain a
+-        # valid fd from the redirected streams. The original streams
+-        # may themselves lack a fileno() (e.g. when CliRunner is used
+-        # inside pytest's capsys), so we fall back to -1.
+-        def _safe_fileno(stream: t.IO[t.Any]) -> int:
+-            try:
+-                return stream.fileno()
+-            except (AttributeError, io.UnsupportedOperation):
+-                return -1
++        fd_stdout: tuple[int, t.IO[bytes]] | None = None
++        fd_stderr: tuple[int, t.IO[bytes]] | None = None
+ 
+-        old_stdout_fd = _safe_fileno(old_stdout)
+-        old_stderr_fd = _safe_fileno(old_stderr)
++        if self.capture == "fd":
++            for stream in (old_stdout, old_stderr):
++                try:
++                    stream.flush()
++                except (AttributeError, ValueError, OSError):
++                    pass
++
++            fd_stdout = _redirect_fd(1)
++            fd_stderr = _redirect_fd(2)
++            stream_mixer.stdout = _FDCapturingBytesIO(
++                stream_mixer.output, fd_stdout[1]
++            )
++            stream_mixer.stderr = _FDCapturingBytesIO(
++                stream_mixer.output, fd_stderr[1]
++            )
+ 
+         if self.echo_stdin:
+             bytes_input = echo_input = t.cast(
+@@ -388,7 +457,7 @@ class CliRunner:
+             encoding=self.charset,
+             name="<stdout>",
+             mode="w",
+-            original_fd=old_stdout_fd,
++            original_fd=1 if self.capture == "fd" else -1,
+         )
+ 
+         sys.stderr = _NamedTextIOWrapper(
+@@ -397,7 +466,7 @@ class CliRunner:
+             name="<stderr>",
+             mode="w",
+             errors="backslashreplace",
+-            original_fd=old_stderr_fd,
++            original_fd=2 if self.capture == "fd" else -1,
+         )
+ 
+         @_pause_echo(echo_input)  # type: ignore
+@@ -521,6 +590,10 @@ class CliRunner:
+             _compat.should_strip_ansi = old__compat_should_strip_ansi
+             formatting.FORCED_WIDTH = old_forced_width
+             pdb.Pdb.__init__ = old_pdb_init  # type: ignore[method-assign]
++            if fd_stdout is not None:
++                _restore_fd(1, *fd_stdout)
++            if fd_stderr is not None:
++                _restore_fd(2, *fd_stderr)
+ 
+     def invoke(
+         self,

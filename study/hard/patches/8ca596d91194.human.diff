@@ -1,0 +1,141 @@
+commit 8ca596d91194a6c2d0d992a7b66490a0e909d719
+Author: Steven Loria <sloria1@gmail.com>
+Date:   Mon Jan 6 12:13:26 2025 -0500
+
+    Deprecation warnings for marshmallow 4 changes (#2732)
+    
+    * Warn when instantiating base fields
+    
+    * Deprecate returning False from validators
+
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index 7fd7d587..0f992657 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -29,7 +29,10 @@ from marshmallow.utils import (
+     missing as missing_,
+ )
+ from marshmallow.validate import And, Length
+-from marshmallow.warnings import RemovedInMarshmallow4Warning
++from marshmallow.warnings import (
++    ChangedInMarshmallow4Warning,
++    RemovedInMarshmallow4Warning,
++)
+ 
+ if typing.TYPE_CHECKING:
+     from marshmallow.schema import Schema, SchemaMeta
+@@ -136,6 +139,16 @@ class Field(FieldABC):
+         "validator_failed": "Invalid value.",
+     }
+ 
++    def __new__(cls, *args, **kwargs):
++        if cls is Field:
++            warnings.warn(
++                "`Field` should not be instantiated. Use `fields.Raw` or  "
++                "another field subclass instead.",
++                ChangedInMarshmallow4Warning,
++                stacklevel=2,
++            )
++        return super().__new__(cls)
++
+     def __init__(
+         self,
+         *,
+@@ -949,6 +962,15 @@ class Number(Field, typing.Generic[_NumType]):
+         "too_large": "Number too large.",
+     }
+ 
++    def __new__(cls, *args, **kwargs):
++        if cls is Number:
++            warnings.warn(
++                "`Number` field should not be instantiated. Use `Integer`, `Float`, or `Decimal` instead.",
++                ChangedInMarshmallow4Warning,
++                stacklevel=2,
++            )
++        return super().__new__(cls)
++
+     def __init__(self, *, as_string: bool = False, **kwargs):
+         self.as_string = as_string
+         super().__init__(**kwargs)
+@@ -1556,6 +1578,15 @@ class Mapping(Field):
+     #: Default error messages.
+     default_error_messages = {"invalid": "Not a valid mapping type."}
+ 
++    def __new__(cls, *args, **kwargs):
++        if cls is Mapping:
++            warnings.warn(
++                "`Mapping` field should not be instantiated. Use `Dict` instead.",
++                ChangedInMarshmallow4Warning,
++                stacklevel=2,
++            )
++        return super().__new__(cls)
++
+     def __init__(
+         self,
+         keys: Field | type[Field] | None = None,
+@@ -1868,7 +1899,7 @@ class Enum(Field):
+         or Field class or instance to use to (de)serialize by value. Defaults to False.
+ 
+     If `by_value` is `False` (default), enum members are (de)serialized by symbol (name).
+-    If it is `True`, they are (de)serialized by value using :class:`Field`.
++    If it is `True`, they are (de)serialized by value using :class:`Raw`.
+     If it is a field instance or class, they are (de)serialized by value using this field.
+ 
+     .. versionadded:: 3.18.0
+@@ -1898,7 +1929,7 @@ class Enum(Field):
+         # Serialization by value
+         else:
+             if by_value is True:
+-                self.field = Field()
++                self.field = Raw()
+             else:
+                 try:
+                     self.field = resolve_field_instance(by_value)
+diff --git a/src/marshmallow/validate.py b/src/marshmallow/validate.py
+index 6f450cab..f8f00406 100644
+--- a/src/marshmallow/validate.py
++++ b/src/marshmallow/validate.py
+@@ -4,12 +4,14 @@ from __future__ import annotations
+ 
+ import re
+ import typing
++import warnings
+ from abc import ABC, abstractmethod
+ from itertools import zip_longest
+ from operator import attrgetter
+ 
+ from marshmallow import types
+ from marshmallow.exceptions import ValidationError
++from marshmallow.warnings import ChangedInMarshmallow4Warning
+ 
+ _T = typing.TypeVar("_T")
+ 
+@@ -77,6 +79,12 @@ class And(Validator):
+             try:
+                 r = validator(value)
+                 if not isinstance(validator, Validator) and r is False:
++                    warnings.warn(
++                        "Returning `False` from a validator is deprecated. "
++                        "Raise a `ValidationError` instead.",
++                        ChangedInMarshmallow4Warning,
++                        stacklevel=2,
++                    )
+                     raise ValidationError(self.error)
+             except ValidationError as err:
+                 kwargs.update(err.kwargs)
+diff --git a/src/marshmallow/warnings.py b/src/marshmallow/warnings.py
+index 0da3c50d..ea561cf6 100644
+--- a/src/marshmallow/warnings.py
++++ b/src/marshmallow/warnings.py
+@@ -1,2 +1,10 @@
+-class RemovedInMarshmallow4Warning(DeprecationWarning):
++class Marshmallow4Warning(DeprecationWarning):
++    pass
++
++
++class ChangedInMarshmallow4Warning(Marshmallow4Warning):
++    pass
++
++
++class RemovedInMarshmallow4Warning(Marshmallow4Warning):
+     pass

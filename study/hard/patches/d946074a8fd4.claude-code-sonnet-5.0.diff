@@ -1,0 +1,93 @@
+diff --git a/src/click/_textwrap.py b/src/click/_textwrap.py
+index 97fbee3..2b3a439 100644
+--- a/src/click/_textwrap.py
++++ b/src/click/_textwrap.py
+@@ -1,9 +1,30 @@
+ from __future__ import annotations
+ 
+ import collections.abc as cabc
++import re
+ import textwrap
+ from contextlib import contextmanager
+ 
++from ._compat import term_len
++
++_ansi_token_re = re.compile(r"\033\[[;?0-9]*[a-zA-Z]|.", re.DOTALL)
++
++
++def _split_visible(text: str, n: int) -> tuple[str, str]:
++    """Split ``text`` so that the first part has ``n`` visible (non-ANSI)
++    characters, without cutting an ANSI escape sequence in half."""
++    pos = 0
++    visible = 0
++
++    for match in _ansi_token_re.finditer(text):
++        if visible >= n:
++            break
++        pos = match.end()
++        if len(match.group(0)) == 1:
++            visible += 1
++
++    return text[:pos], text[pos:]
++
+ 
+ class TextWrapper(textwrap.TextWrapper):
+     def _handle_long_word(
+@@ -17,13 +38,55 @@ class TextWrapper(textwrap.TextWrapper):
+ 
+         if self.break_long_words:
+             last = reversed_chunks[-1]
+-            cut = last[:space_left]
+-            res = last[space_left:]
++            cut, res = _split_visible(last, space_left)
+             cur_line.append(cut)
+             reversed_chunks[-1] = res
+         elif not cur_line:
+             cur_line.append(reversed_chunks.pop())
+ 
++    def _wrap_chunks(self, chunks: list[str]) -> list[str]:
++        """Same as ``textwrap.TextWrapper._wrap_chunks`` but chunk and
++        indent widths are measured by visible (ANSI-stripped) length, so
++        styled text wraps the same way as its unstyled equivalent."""
++        lines: list[str] = []
++        if self.width <= 0:
++            raise ValueError(f"invalid width {self.width!r} (must be > 0)")
++
++        chunks.reverse()
++
++        while chunks:
++            cur_line: list[str] = []
++            cur_len = 0
++
++            indent = self.subsequent_indent if lines else self.initial_indent
++
++            width = self.width - term_len(indent)
++
++            if self.drop_whitespace and chunks[-1].strip() == "" and lines:
++                del chunks[-1]
++
++            while chunks:
++                length = term_len(chunks[-1])
++
++                if cur_len + length <= width:
++                    cur_line.append(chunks.pop())
++                    cur_len += length
++                else:
++                    break
++
++            if chunks and term_len(chunks[-1]) > width:
++                self._handle_long_word(chunks, cur_line, cur_len, width)
++                cur_len = sum(term_len(chunk) for chunk in cur_line)
++
++            if self.drop_whitespace and cur_line and cur_line[-1].strip() == "":
++                cur_len -= term_len(cur_line[-1])
++                del cur_line[-1]
++
++            if cur_line:
++                lines.append(indent + "".join(cur_line))
++
++        return lines
++
+     @contextmanager
+     def extra_indent(self, indent: str) -> cabc.Iterator[None]:
+         old_initial_indent = self.initial_indent
