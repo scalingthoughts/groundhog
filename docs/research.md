@@ -64,7 +64,7 @@ effect, and pass/fail is a lossy instrument for detecting one — you are
 collapsing an entire session into a single bit. A 45-task run generates on the
 order of 1,500 tool calls, and naming should move *tool-selection* behaviour long
 before it moves solve rate. Instrumentation for that is
-[#9](https://github.com/abhinavsv3/groundhog/issues/9); until it lands, expect a
+[#9](https://github.com/scalingthoughts/groundhog/issues/9); until it lands, expect a
 null result on a small task set and do not read it as "naming does not matter".
 
 ## Statistical power — read this before designing the study

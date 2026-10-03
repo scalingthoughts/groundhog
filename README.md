@@ -1,6 +1,6 @@
 # Groundhog
 
-[![tests](https://github.com/abhinavsv3/groundhog/actions/workflows/test.yml/badge.svg)](https://github.com/abhinavsv3/groundhog/actions/workflows/test.yml)
+[![tests](https://github.com/scalingthoughts/groundhog/actions/workflows/test.yml/badge.svg)](https://github.com/scalingthoughts/groundhog/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/groundhog-eval?label=groundhog-eval)](https://pypi.org/project/groundhog-eval/)
 [![study](https://img.shields.io/badge/study-174%20attempts%2C%20%240-orange)](https://scalingthoughts.com/groundhog/study.html)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -146,7 +146,7 @@ side failed. On 36 tasks, expect to catch big regressions, not small ones;
 ## In CI
 
 ```yaml
-- uses: abhinavsv3/groundhog@v1
+- uses: scalingthoughts/groundhog@v1
   with:
     tasks: tasks/pinned.jsonl
     baseline: results/baseline.jsonl
@@ -409,7 +409,7 @@ repositories and time windows, so a number without them is not reproducible.
   title   = {{Groundhog}: Replaying Git History as a Regression Test for Coding Agents},
   year    = {2026},
   version = {0.2.0},
-  url     = {https://github.com/abhinavsv3/groundhog},
+  url     = {https://github.com/scalingthoughts/groundhog},
   license = {Apache-2.0}
 }
 ```

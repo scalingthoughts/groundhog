@@ -24,7 +24,7 @@ jobs:
   benchmark:
     # This is an example for other repositories. Groundhog's own repo has no
     # pinned task set or model key, so the run would only ever fail here.
-    if: github.repository != 'abhinavsv3/groundhog'
+    if: github.repository != 'scalingthoughts/groundhog'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -32,7 +32,7 @@ jobs:
         with:
           fetch-depth: 0   # tasks reference commits; the history must be there
 
-      - uses: abhinavsv3/groundhog@v1
+      - uses: scalingthoughts/groundhog@v1
         with:
           tasks: tasks/pinned.jsonl
           baseline: results/baseline.jsonl

@@ -84,7 +84,7 @@ runs:
       shell: bash
       run: |
         if [ "${{ inputs.version }}" = "git" ]; then
-          pip install --quiet git+https://github.com/abhinavsv3/groundhog
+          pip install --quiet git+https://github.com/scalingthoughts/groundhog
         else
           pip install --quiet "groundhog-eval==${{ inputs.version }}"
         fi

@@ -103,5 +103,5 @@ scored identically.
 
 Detection, target naming and the `cargo test` parser have unit tests against
 captured output. Nobody has yet run `validate` on a real crate from this
-project's machines. [Issue 31](https://github.com/abhinavsv3/groundhog/issues/31)
+project's machines. [Issue 31](https://github.com/scalingthoughts/groundhog/issues/31)
 stays open until someone does.

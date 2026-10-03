@@ -364,7 +364,7 @@ class OpenAI(Provider):
         self.headers = {"content-type": "application/json",
                         "authorization": f"Bearer {key or 'none'}"}
         if host.name == "openrouter":
-            self.headers["HTTP-Referer"] = "https://github.com/abhinavsv3/groundhog"
+            self.headers["HTTP-Referer"] = "https://github.com/scalingthoughts/groundhog"
             self.headers["X-Title"] = "Groundhog"
         self.messages = [{"role": "system", "content": system}]
 

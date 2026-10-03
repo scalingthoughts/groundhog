@@ -41,7 +41,7 @@ groundhog bench . --agent claude-code --limit 10 --since "2 weeks ago"
    tests pass. To close that gap, every patch was re-applied at its parent
    commit and the entire suite run over it. See "Whole-suite check" below.
 4. **No cost column.** Claude Code's spend is not read back yet
-   ([issue 47](https://github.com/abhinavsv3/groundhog/issues/47)).
+   ([issue 47](https://github.com/scalingthoughts/groundhog/issues/47)).
 
 ## Whole-suite check
 

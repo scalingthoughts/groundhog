@@ -1,6 +1,6 @@
 # Publish to PyPI on a version tag, with trusted publishing: no token in the
 # repo. One-time setup on pypi.org: project "groundhog-eval" -> Publishing ->
-# add GitHub publisher (owner abhinavsv3, repo groundhog, workflow
+# add GitHub publisher (owner scalingthoughts, repo groundhog, workflow
 # release.yml, environment pypi). Then:
 #
 #   git tag v0.2.0 && git push --tags

@@ -25,7 +25,7 @@ makes that check weaker, it will not be merged, however useful it seems.
 ## Setup
 
 ```bash
-git clone https://github.com/abhinavsv3/groundhog
+git clone https://github.com/scalingthoughts/groundhog
 cd groundhog
 pip install -e . pytest
 python -m pytest tests/ -q
@@ -69,7 +69,7 @@ Three things need no design discussion and help the most:
   `verified=True` is the whole contribution.
 - **Post a bench result.** Run `groundhog bench` on any repo and paste
   `report.md` in the
-  [Show and tell discussion](https://github.com/abhinavsv3/groundhog/discussions/55).
+  [Show and tell discussion](https://github.com/scalingthoughts/groundhog/discussions/55).
   Private repos are welcome unnamed. Surprising collateral columns are the
   most useful thing anyone can send.
 - **Run the demo on Windows** and say what breaks (issue 51). The CLI is

@@ -86,4 +86,4 @@ discordant task went the same way, because a broken library cannot accidentally
 un-break itself. Whether the true inflation is 2x or 5x, this experiment cannot
 say.
 
-[#4]: https://github.com/abhinavsv3/groundhog/issues/4
+[#4]: https://github.com/scalingthoughts/groundhog/issues/4
