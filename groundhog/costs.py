@@ -1,0 +1,121 @@
+"""Cost and time per arm, and the cost/quality line for ab and compare (#74).
+
+Most changes to an agent trade money or time for quality: a bigger model, a
+longer prompt, more tools. These summaries sit beside the quality verdict, so
+the answer is "how much better, at what price", not only "how much better".
+
+A run whose agent reports no spend has unknown cost, never zero: Claude Code
+reports it with --output-format json (#47), the built-in loop prices its own
+tokens, and other agents may report nothing.
+"""
+
+from __future__ import annotations
+
+import statistics
+from dataclasses import dataclass
+
+
+@dataclass
+class ArmCost:
+    attempts: int
+    solved: int
+    priced: int                 # attempts with a known cost
+    total_usd: float | None     # None unless every attempt has a cost
+    median_seconds: float | None
+    p90_seconds: float | None
+    input_tokens: int | None
+    output_tokens: int | None
+
+    @property
+    def per_solve(self) -> float | None:
+        if self.total_usd is None or not self.solved:
+            return None
+        return self.total_usd / self.solved
+
+    def as_dict(self) -> dict:
+        r = lambda x, n=4: None if x is None else round(x, n)
+        return {"attempts": self.attempts, "solved": self.solved, "priced_attempts": self.priced,
+                "total_usd": r(self.total_usd), "usd_per_solve": r(self.per_solve),
+                "median_seconds": r(self.median_seconds, 1), "p90_seconds": r(self.p90_seconds, 1),
+                "input_tokens": self.input_tokens, "output_tokens": self.output_tokens}
+
+
+def _quantile(values: list[float], q: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    # Nearest rank: the value at or above the q-th share of attempts.
+    return ordered[min(len(ordered) - 1, max(0, -(-int(q * 100) * len(ordered) // 100) - 1))]
+
+
+def summarise(records: list[dict]) -> ArmCost:
+    costs = [r.get("cost_usd") for r in records]
+    known = [c for c in costs if c is not None]
+    tokens = [r for r in records if r.get("input_tokens") or r.get("output_tokens")]
+    seconds = [float(r.get("seconds") or 0.0) for r in records]
+    return ArmCost(
+        attempts=len(records),
+        solved=sum(1 for r in records if r.get("solved")),
+        priced=len(known),
+        # Partial coverage would understate the total, so it is unknown rather than low.
+        total_usd=sum(known) if records and len(known) == len(records) else None,
+        median_seconds=statistics.median(seconds) if seconds else None,
+        p90_seconds=_quantile(seconds, 0.9),
+        input_tokens=sum(int(r.get("input_tokens") or 0) for r in tokens) if tokens else None,
+        output_tokens=sum(int(r.get("output_tokens") or 0) for r in tokens) if tokens else None,
+    )
+
+
+def money(x: float | None) -> str:
+    if x is None:
+        return "unknown"
+    return f"${x:.2f}" if x >= 0.095 or x == 0 else f"${x:.3f}"
+
+
+def secs(x: float | None) -> str:
+    return "unknown" if x is None else f"{x:.0f}s"
+
+
+def cost_line(effect, a: ArmCost, b: ArmCost, label_a: str, label_b: str) -> str:
+    """One sentence putting quality and price together, without overclaiming.
+
+    "As good" is never said: a null quality result is "no detectable
+    difference", with its interval, because on a few dozen tasks that interval
+    is wide enough to hide a real drop.
+    """
+    unknown = [label for label, arm in ((label_a, a), (label_b, b)) if arm.total_usd is None]
+    if unknown:
+        return (f"Cost: unknown for {' and '.join(unknown)}; the agent did not report its spend "
+                f"(Claude Code does with --output-format json).")
+    if a.per_solve is None or b.per_solve is None:
+        nothing = label_a if a.per_solve is None else label_b
+        return (f"Cost: {label_a} {money(a.total_usd)}, {label_b} {money(b.total_usd)} in total; "
+                f"{nothing} solved nothing, so there is no cost per solve to compare.")
+    ratio = b.per_solve / a.per_solve
+    price = (f"{ratio:.1f}x the cost per solve" if ratio >= 1.1 else
+             f"{(1 - ratio) * 100:.0f}% less per solve" if ratio <= 0.9 else
+             "about the same cost per solve")
+    pts = lambda x: f"{x * 100:+.0f}"
+    span = f"95% interval {pts(effect.low)} to {pts(effect.high)} points"
+    per = f"({money(a.per_solve)} vs {money(b.per_solve)})"
+    if effect.kind == "better":
+        return f"{label_b} solves more ({pts(effect.delta)} points, {span}) at {price} {per}."
+    if effect.kind == "worse":
+        return f"{label_b} solves less ({pts(effect.delta)} points, {span}) at {price} {per}."
+    if effect.kind == "identical":
+        return f"Same tasks solved; {label_b} at {price} {per}."
+    return (f"No detectable quality difference ({span}); {label_b} at {price} {per}. "
+            f"That interval is not evidence the two are equally good.")
+
+
+def table(a: ArmCost, b: ArmCost, label_a: str, label_b: str) -> list[str]:
+    """Rows for compare's COST AND TIME block."""
+    rows = [("total cost", money(a.total_usd), money(b.total_usd)),
+            ("cost per solved task", money(a.per_solve), money(b.per_solve)),
+            ("median time", secs(a.median_seconds), secs(b.median_seconds)),
+            ("p90 time", secs(a.p90_seconds), secs(b.p90_seconds))]
+    if a.input_tokens is not None or b.input_tokens is not None:
+        fmt = lambda x: "unknown" if x is None else f"{x / 1e6:.2f}M"
+        rows.append(("input tokens", fmt(a.input_tokens), fmt(b.input_tokens)))
+        rows.append(("output tokens", fmt(a.output_tokens), fmt(b.output_tokens)))
+    return [f"{name:<26}{x:>12}{y:>12}" for name, x, y in rows]

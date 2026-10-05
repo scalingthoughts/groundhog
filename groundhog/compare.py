@@ -18,6 +18,7 @@ from pathlib import Path
 
 from statistics import median
 
+from . import costs
 from .stats import detectable, diff_floor, mcnemar, noise, outcomes, paired_effect, tasks_for, wilson
 
 BOLD, DIM, GREEN, RED, RESET = "\033[1m", "\033[2m", "\033[32m", "\033[31m", "\033[0m"
@@ -213,6 +214,11 @@ def plain_verdict(result, lost: list[tuple[str, str]], won: list[tuple[str, str]
         lines.append(effect.describe(label_a, label_b))
     if effect and kind in ("unclear", "borderline", "identical"):
         lines.extend(power_lines(power(a, b, effect)))
+    if effect and a is not None and b is not None:
+        shared = set(outcomes(a)) & set(outcomes(b))
+        ca = costs.summarise([r for r in a if r["task_id"] in shared])
+        cb = costs.summarise([r for r in b if r["task_id"] in shared])
+        lines.append(costs.cost_line(effect, ca, cb, label_a, label_b))
     if a is not None and b is not None:
         for row in risk_rows(a, b):
             if row["a"] or row["b"]:
@@ -375,6 +381,14 @@ def main() -> int:
         print(f"{DIM}  Tool-call figures are recorded by the built-in loop only; "
               f"external agents' calls are not visible to the harness.{RESET}")
 
+    cost_a, cost_b = costs.summarise(a_shared), costs.summarise(b_shared)
+    print(f"\n{BOLD}COST AND TIME{RESET}  {DIM}shared tasks only{RESET}")
+    print(f"{BOLD}{'':<26}{cfg.label_a:>12}{cfg.label_b:>12}{RESET}")
+    for line in costs.table(cost_a, cost_b, cfg.label_a, cfg.label_b):
+        print(line)
+    cost_verdict = costs.cost_line(effect, cost_a, cost_b, cfg.label_a, cfg.label_b)
+    print(f"  {cost_verdict}")
+
     tasks = None
     if cfg.tasks and cfg.tasks.exists():
         tasks = {json.loads(l)["sha"][:12]: json.loads(l) for l in cfg.tasks.read_text().splitlines() if l.strip()}
@@ -406,6 +420,7 @@ def main() -> int:
         "verdict": effect_verdict(effect, cfg.label_a, cfg.label_b),
         "effect": effect.as_dict(),
         "power": reach,
+        "cost": {"baseline": cost_a.as_dict(), "current": cost_b.as_dict(), "verdict": cost_verdict},
         "risks": {r["key"]: {"baseline": [r["a"], r["a_n"]], "current": [r["b"], r["b_n"]],
                              "p_value": round(r["p_value"], 5)} for r in risks},
         "behaviour": {"baseline": ba, "current": bb},

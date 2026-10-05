@@ -94,6 +94,8 @@ class Attempt:
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float | None = None
+    cost_source: str = ""  # "agent": the agent's own report; "groundhog": tokens priced by Groundhog
+    cache_read_tokens: int = 0  # part of input_tokens served from the prompt cache
     nudges: int = 0
     agent: str = "builtin"
     sandbox: str = ""  # external agents: "sandbox-exec", "bwrap" or "none" (#57)
@@ -527,6 +529,12 @@ def attempt(repo: Path, task: dict, model: str, cfg: argparse.Namespace, run_ind
                 sandbox=box,
             )
             record.error = outcome.error
+            if outcome.usage is not None:
+                record.input_tokens = outcome.usage.total_input_tokens
+                record.output_tokens = outcome.usage.output_tokens
+                record.cache_read_tokens = outcome.usage.cache_read_tokens
+                record.cost_usd = outcome.usage.cost_usd
+                record.cost_source = "agent" if outcome.usage.cost_usd is not None else ""
             record.files_touched = changed_files(ws)
         except Exception as exc:
             record.error = f"{type(exc).__name__}: {exc}"[:200]
@@ -577,6 +585,7 @@ def attempt(repo: Path, task: dict, model: str, cfg: argparse.Namespace, run_ind
         record.input_tokens = chat.usage.input_tokens
         record.output_tokens = chat.usage.output_tokens
         record.cost_usd = price_of(model, chat.usage)
+        record.cost_source = "groundhog" if record.cost_usd is not None else ""
         record.files_touched = ws.touched
     except ProviderError as exc:
         record.error = str(exc)[:200]

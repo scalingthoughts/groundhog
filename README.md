@@ -182,6 +182,14 @@ If the labels are reused with a different command, task set, sandbox or test
 delivery, `ab` refuses rather than pool the two; `--fresh` starts over.
 Add `--fail-on-regression` for CI.
 
+Next to the quality verdict, `ab` and `compare` report each side's total
+cost, cost per solved task and median and p90 time, and one line putting
+the two together ("No detectable quality difference (95% interval -18 to
++5 points); haiku at 28% less per solve"). Cost comes from the agent's own
+report: the `claude-code` preset asks for `--output-format json`, so add
+that flag to a custom `--agent-cmd` running Claude Code. Agents that report
+nothing show "unknown", never $0.
+
 Underneath, it is three commands you can also run yourself:
 
 ```bash

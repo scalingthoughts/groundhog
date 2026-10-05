@@ -21,6 +21,7 @@ test files must be byte-identical to what we handed over.
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import shutil
@@ -55,10 +56,11 @@ class Preset:
 PRESETS: dict[str, Preset] = {
     "claude-code": Preset(
         "claude-code", "claude",
-        "claude -p {prompt} --permission-mode bypassPermissions",
+        "claude -p {prompt} --permission-mode bypassPermissions --output-format json",
         "npm install -g @anthropic-ai/claude-code",
         verified=True,
-        notes="bypassPermissions is safe here: the agent only ever sees a throwaway worktree",
+        notes="bypassPermissions is safe here: the agent only ever sees a throwaway worktree; "
+              "--output-format json lets Groundhog read its tokens and cost",
     ),
     "aider": Preset(
         "aider", "aider",
@@ -159,6 +161,54 @@ working tree. You can run the tests with:
 
 
 @dataclass
+class AgentUsage:
+    """What an agent reports it spent, from its own structured output (#47)."""
+
+    input_tokens: int = 0          # uncached input
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float | None = None  # the agent's own figure; for Claude Code, API list price
+
+    @property
+    def total_input_tokens(self) -> int:
+        return self.input_tokens + self.cache_read_tokens + self.cache_write_tokens
+
+
+def parse_usage(stdout: str) -> AgentUsage | None:
+    """Read tokens and cost from an agent's structured output, or None.
+
+    Recognises Claude Code's `--output-format json` (one result object) and
+    `stream-json` (the last line is the result object). Agents whose output
+    carries nothing recognisable return None, and their cost stays unknown,
+    never zero.
+    """
+    text = stdout.strip()
+    if not text:
+        return None
+    candidates = [text, *reversed(text.splitlines()[-50:])]
+    for chunk in candidates:
+        chunk = chunk.strip()
+        if not (chunk.startswith("{") and chunk.endswith("}")):
+            continue
+        try:
+            data = json.loads(chunk)
+        except ValueError:
+            continue
+        if isinstance(data, dict) and data.get("type") == "result" and isinstance(data.get("usage"), dict):
+            u = data["usage"]
+            cost = data.get("total_cost_usd")
+            return AgentUsage(
+                input_tokens=int(u.get("input_tokens") or 0),
+                cache_read_tokens=int(u.get("cache_read_input_tokens") or 0),
+                cache_write_tokens=int(u.get("cache_creation_input_tokens") or 0),
+                output_tokens=int(u.get("output_tokens") or 0),
+                cost_usd=float(cost) if isinstance(cost, (int, float)) else None,
+            )
+    return None
+
+
+@dataclass
 class AgentRun:
     seconds: float = 0.0
     exit_code: int | None = None
@@ -166,6 +216,7 @@ class AgentRun:
     output: str = ""
     command: str = ""
     error: str = ""
+    usage: AgentUsage | None = None
 
 
 def build_prompt(task: dict, failure: str, test_cmd: str) -> str:
@@ -235,6 +286,8 @@ def run_external(
         )
         result.exit_code = proc.returncode
         result.output = (proc.stdout + proc.stderr)[-20000:]
+        # Before truncation: the result object is the end of stdout, and stderr follows it.
+        result.usage = parse_usage(proc.stdout)
     except subprocess.TimeoutExpired as exc:
         result.timed_out = True
         result.output = (exc.stdout or b"").decode(errors="replace")[-8000:] if exc.stdout else ""
