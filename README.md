@@ -190,7 +190,9 @@ the two together ("No detectable quality difference (95% interval -18 to
 report: the `claude-code` preset asks for `--output-format stream-json
 --verbose` (plain `--output-format json` gives cost but not tool calls), so add
 that to a custom `--agent-cmd` running Claude Code. Agents that report
-nothing show "unknown", never $0.
+nothing show "unknown", never $0. An attempt killed by the timeout never gets
+to report; its cost is rebuilt from the tokens it streamed and shown as a
+lower bound (≥), and the cost line only claims what a lower bound allows.
 
 Underneath, it is three commands you can also run yourself:
 

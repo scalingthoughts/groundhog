@@ -50,6 +50,10 @@ class AgentTrace:
     repeated_commands: int = 0            # shell commands run again verbatim (retries)
     installs: list[str] = field(default_factory=list)  # packages the agent asked a package manager for
     finished: bool = False                # the result event arrived (False when killed by the timeout)
+    # Tokens per model, from each assistant message's usage, counting each message once (#83).
+    # Input and cache counts are exact; output counts in the stream are a snapshot taken as the
+    # message starts, so a cost built from them is a lower bound.
+    token_usage: dict[str, dict[str, int]] = field(default_factory=dict)
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -101,6 +105,7 @@ def parse_trace(stdout: str) -> AgentTrace | None:
     trace = AgentTrace()
     seen_stream = False
     commands: dict[str, int] = {}
+    messages: dict[str, tuple[str, dict]] = {}  # message id -> (model, its latest usage)
     for event in _events(stdout):
         kind = event.get("type")
         if kind == "system" and event.get("subtype") == "init":
@@ -109,6 +114,9 @@ def parse_trace(stdout: str) -> AgentTrace | None:
         content = message.get("content") if isinstance(message.get("content"), list) else []
         if kind == "assistant":
             seen_stream = True
+            if isinstance(message.get("usage"), dict):
+                key = message.get("id") or f"anon-{len(messages)}"
+                messages[key] = (str(message.get("model") or "unknown"), message["usage"])
             for block in content:
                 if not isinstance(block, dict) or block.get("type") != "tool_use":
                     continue
@@ -141,4 +149,38 @@ def parse_trace(stdout: str) -> AgentTrace | None:
     if not seen_stream:
         return None
     trace.repeated_commands = sum(n - 1 for n in commands.values() if n > 1)
+    for model, u in messages.values():
+        t = trace.token_usage.setdefault(model, {"input": 0, "cache_write_1h": 0, "cache_write_5m": 0,
+                                                 "cache_read": 0, "output": 0})
+        written = int(u.get("cache_creation_input_tokens") or 0)
+        split = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
+        five = int(split.get("ephemeral_5m_input_tokens") or 0)
+        t["input"] += int(u.get("input_tokens") or 0)
+        t["cache_write_5m"] += five
+        # Claude Code writes to the one-hour cache; without a split, count writes there.
+        t["cache_write_1h"] += written - five
+        t["cache_read"] += int(u.get("cache_read_input_tokens") or 0)
+        t["output"] += int(u.get("output_tokens") or 0)
     return trace
+
+
+def partial_cost(trace: AgentTrace) -> float | None:
+    """A lower bound on what a killed agent spent, from its streamed token counts (#83).
+
+    Priced at list rates (models.py): cache writes at 2x input for the one-hour
+    cache and 1.25x for the five-minute one, cache reads at 0.1x. None when a
+    model has no price, or nothing was streamed.
+    """
+    if not trace.token_usage:
+        return None
+    from .models import load_pricing
+    prices = load_pricing()
+    total = 0.0
+    for model, t in trace.token_usage.items():
+        price = next(((i, o) for name, (i, o) in prices.items() if name in model), None)
+        if price is None:
+            return None
+        per_in, per_out = price[0] / 1e6, price[1] / 1e6
+        total += (t["input"] + 2.0 * t["cache_write_1h"] + 1.25 * t["cache_write_5m"]
+                  + 0.1 * t["cache_read"]) * per_in + t["output"] * per_out
+    return total

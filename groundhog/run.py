@@ -118,7 +118,9 @@ class Attempt:
     output_tokens: int = 0
     cost_usd: float | None = None
     overlay: str = ""  # hash of the instruction/config files laid over the workspace (#79)
-    cost_source: str = ""  # "agent": the agent's own report; "groundhog": tokens priced by Groundhog
+    # "agent": the agent's own report; "groundhog": tokens priced by Groundhog;
+    # "partial": priced from a killed agent's stream, a lower bound (#83)
+    cost_source: str = ""
     cache_read_tokens: int = 0  # part of input_tokens served from the prompt cache
     nudges: int = 0
     agent: str = "builtin"
@@ -597,6 +599,16 @@ def attempt(repo: Path, task: dict, model: str, cfg: argparse.Namespace, run_ind
                 record.cache_read_tokens = outcome.usage.cache_read_tokens
                 record.cost_usd = outcome.usage.cost_usd
                 record.cost_source = "agent" if outcome.usage.cost_usd is not None else ""
+            elif outcome.trace is not None and outcome.trace.token_usage:
+                # Killed before its final report (#83): price what it streamed, as a lower bound.
+                from .traces import partial_cost
+                tu = outcome.trace.token_usage.values()
+                record.input_tokens = sum(t["input"] + t["cache_write_1h"] + t["cache_write_5m"]
+                                          + t["cache_read"] for t in tu)
+                record.output_tokens = sum(t["output"] for t in tu)
+                record.cache_read_tokens = sum(t["cache_read"] for t in tu)
+                record.cost_usd = partial_cost(outcome.trace)
+                record.cost_source = "partial" if record.cost_usd is not None else ""
             record.files_touched = changed_files(ws)
         except Exception as exc:
             record.error = f"{type(exc).__name__}: {exc}"[:200]
