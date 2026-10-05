@@ -19,10 +19,11 @@ after    Claude Code + Haiku 4.5   the same 36 tasks         34/36 solved
          2 tasks got worse, 0 got better: too few to call a real drop
          attrs: passed its tests, broke 2 others   ← the one to read
          jinja: ran out of time
-         Haiku cost 28% less, not the 50% its price suggests
+         Haiku cost 24% less, not the 50% its price suggests
 ```
 
-That is a real run, not a mock-up ([`study/casestudy/`](study/casestudy/)).
+That is a real run, not a mock-up, with both setups handed the task's tests
+the same way ([`study/casestudy/committed/`](study/casestudy/committed/)).
 A fix only counts if the agent didn't fix one thing by breaking another, and
 didn't touch the tests. A harness that only checks the task's own tests
 would have scored that attrs attempt as solved.
@@ -72,7 +73,7 @@ PAIRED TEST (McNemar, exact)
 HOW THEY WORKED               sonnet-5   haiku-4.5
 target tests passed               100%         97%
 broke passing tests                 0%          6%
-median time                        69s         77s
+median time                        84s         77s
 
 solved by sonnet-5, not haiku-4.5  (why the other side failed)
   Expose converter as a decorator (#1541)       target passed, broke 2 other test(s)
@@ -185,7 +186,7 @@ Add `--fail-on-regression` for CI.
 Next to the quality verdict, `ab` and `compare` report each side's total
 cost, cost per solved task and median and p90 time, and one line putting
 the two together ("No detectable quality difference (95% interval -18 to
-+5 points); haiku at 28% less per solve"). Cost comes from the agent's own
++5 points); haiku at 19% less per solve"). Cost comes from the agent's own
 report: the `claude-code` preset asks for `--output-format json`, so add
 that flag to a custom `--agent-cmd` running Claude Code. Agents that report
 nothing show "unknown", never $0.

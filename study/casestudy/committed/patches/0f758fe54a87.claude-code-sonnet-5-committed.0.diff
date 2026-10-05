@@ -1,0 +1,64 @@
+diff --git a/src/attr/_make.py b/src/attr/_make.py
+index 4b32d6a..34110dc 100644
+--- a/src/attr/_make.py
++++ b/src/attr/_make.py
+@@ -2581,7 +2581,7 @@ class Attribute:
+             False,
+             ca.metadata,
+             type,
+-            ca.converter,
++            ca._converter,
+             kw_only if ca.kw_only is None else ca.kw_only,
+             ca.eq,
+             ca.eq_key,
+@@ -2705,8 +2705,8 @@ class _CountingAttr:
+     __slots__ = (
+         "_default",
+         "_validator",
++        "_converter",
+         "alias",
+-        "converter",
+         "counter",
+         "eq",
+         "eq_key",
+@@ -2794,7 +2794,7 @@ class _CountingAttr:
+         self.counter = _CountingAttr.cls_counter
+         self._default = default
+         self._validator = validator
+-        self.converter = converter
++        self._converter = converter
+         self.repr = repr
+         self.eq = eq
+         self.eq_key = eq_key
+@@ -2822,6 +2822,31 @@ class _CountingAttr:
+             self._validator = and_(self._validator, meth)
+         return meth
+ 
++    def converter(self, meth):
++        """
++        Decorator that adds *meth* as a converter.
++
++        The decorated method is called with the instance, the field, and
++        the value to convert -- mirroring the signature of validators.
++
++        If a converter has already been set, the new one is composed with
++        the existing one using `attrs.converters.pipe`.
++
++        Returns *meth* unchanged.
++        """
++
++        def wrapper(value, instance, field):
++            return meth(instance, field, value)
++
++        wrapped = Converter(wrapper, takes_self=True, takes_field=True)
++
++        if self._converter is None:
++            self._converter = wrapped
++        else:
++            self._converter = pipe(self._converter, wrapped)
++
++        return meth
++
+     def default(self, meth):
+         """
+         Decorator that allows to set the default for an attribute.

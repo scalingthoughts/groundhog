@@ -1,0 +1,31 @@
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 19fae4a..7f083a7 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -9,6 +9,7 @@ import shlex
+ import sys
+ import tempfile
+ import typing as t
++import warnings
+ from types import TracebackType
+ 
+ from . import _compat
+@@ -753,7 +754,18 @@ class CliRunner:
+ 
+         .. versionchanged:: 8.0
+             Added the ``temp_dir`` parameter.
++
++        .. deprecated:: 8.2
++            Will be removed in Click 9.0. Use :func:`tempfile.TemporaryDirectory`
++            and :func:`os.chdir` instead.
+         """
++        warnings.warn(
++            "'isolated_filesystem' is deprecated and will be removed in"
++            " Click 9.0. Use 'tempfile.TemporaryDirectory' and 'os.chdir'"
++            " instead.",
++            DeprecationWarning,
++            stacklevel=2,
++        )
+         cwd = os.getcwd()
+         dt = tempfile.mkdtemp(dir=temp_dir)
+         os.chdir(dt)

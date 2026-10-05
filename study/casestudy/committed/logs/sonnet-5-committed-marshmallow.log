@@ -1,0 +1,10 @@
+1 models x 4 tasks x 1 repeats = 4 attempts
+resuming: 0 already recorded, 4 to run
+
+claude-code:sonnet-5-committed   [1/4] Fix Constant field rejecting None                  PASS   441.2s  
+claude-code:sonnet-5-committed   [2/4] Fix Constant field with required=T                 PASS   106.0s  
+claude-code:sonnet-5-committed   [3/4] Fix Enum field by-name lookup to o                 PASS    40.8s  
+claude-code:sonnet-5-committed   [4/4] fix: add `file` handling to URL fi                 PASS   126.0s  
+                                 -> 4/4
+
+4 attempts -> study/casestudy/committed/sonnet-5-committed-marshmallow.jsonl

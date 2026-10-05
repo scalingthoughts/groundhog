@@ -1,0 +1,14 @@
+1 models x 8 tasks x 1 repeats = 8 attempts
+resuming: 0 already recorded, 8 to run
+
+claude-code:sonnet-5-committed   [1/8] Fix race condition on `KeyboardInt                 PASS   104.7s  
+claude-code:sonnet-5-committed   [2/8] Fix `copy`, `deepcopy` and `pickle                 PASS    41.2s  
+claude-code:sonnet-5-committed   [3/8] Forwards all user's parameters set                 PASS    91.4s  
+claude-code:sonnet-5-committed   [4/8] Refactor pager stream handling; dr                 PASS   335.3s  
+claude-code:sonnet-5-committed   [5/8] Close the pager temp file before u                 PASS    24.7s  
+claude-code:sonnet-5-committed   [6/8] Land the progress bar on its final                 PASS    81.6s  
+claude-code:sonnet-5-committed   [7/8] Preserve declaration order of help                 PASS    28.5s  
+claude-code:sonnet-5-committed   [8/8] Deprecate `isolated_filesystem` an                 PASS    56.5s  
+                                 -> 8/8
+
+8 attempts -> study/casestudy/committed/sonnet-5-committed-click.jsonl

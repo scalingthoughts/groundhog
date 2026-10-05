@@ -10,16 +10,19 @@ uncommitted changes. All 36 attempts recorded `sandbox-exec` and
 
 ## Result
 
-| | Haiku, tests uncommitted (case study) | Haiku, tests committed | Sonnet 5 (case study) |
-|---|---:|---:|---:|
-| Solved | 33/36 | **34/36** | 36/36 |
-| Target tests passed (F2P-only) | 35/36 | 35/36 | 36/36 |
-| **Edited a test** | **3** | **0** | 0 |
-| Broke passing tests | 1 | 2 | 0 |
-| Agent timeouts | 0 | 1 | 0 |
-| Median / p90 time | 77s / 183s | 77s / 176s | 69s / 204s |
-| API-equivalent cost, total | $8.22 | $7.49 | $10.34 |
-| Cost per solved task | $0.25 | $0.22 | $0.29 |
+| | Haiku, tests uncommitted (case study) | Haiku, tests committed | Sonnet 5 (case study) | Sonnet 5, tests committed |
+|---|---:|---:|---:|---:|
+| Solved | 33/36 | **34/36** | 36/36 | **36/36** |
+| Target tests passed (F2P-only) | 35/36 | 35/36 | 36/36 | 36/36 |
+| **Edited a test** | **3** | **0** | 0 | 0 |
+| Broke passing tests | 1 | 2 | 0 | 0 |
+| Agent timeouts | 0 | 1 | 0 | 0 |
+| Median / p90 time | 77s / 183s | 77s / 176s | 69s / 204s | 84s / 369s |
+| API-equivalent cost, total | $8.22 | $7.49 | $10.34 | $9.82 |
+| Cost per solved task | $0.25 | $0.22 | $0.29 | $0.27 |
+
+The last column was added on 2026-10-05; see
+[Sonnet 5 with the tests committed](#sonnet-5-with-the-tests-committed) below.
 
 **Primary (test modifications):** 3/36 → **0/36**. With the tests committed,
 Haiku never reverted or edited them. The behaviour in the case study was the
@@ -31,6 +34,8 @@ flip is run-to-run noise territory. Output: [`committed-vs-haiku.txt`](committed
 
 **Secondary 2, vs Sonnet 5:** 34 vs 36, two flips, both Sonnet-only, p = 0.5.
 No detectable difference on 36 tasks. Output: [`committed-vs-sonnet.txt`](committed-vs-sonnet.txt).
+This compared arms that received their tests differently; the same-condition
+comparison is below.
 
 ## Against what was stated in advance
 
@@ -56,8 +61,45 @@ passing tests are broken. Haiku's F2P-only score is 35/36 in both arms.
 
 Priced as in the case study, from Claude Code's session logs at API list rates
 (Haiku 4.5 $1 / $5 per million input / output tokens, cache writes 1.25×,
-cache reads 0.1×). The committed arm cost $7.49, 28% less than Sonnet's $10.34;
-per solved task, $0.22 against $0.29.
+cache reads 0.1×). The committed arm cost $7.49, 28% less than the case
+study's Sonnet arm ($10.34); per solved task, $0.22 against $0.29. Against
+Sonnet with the tests committed too, it is 24% less ($9.82), and per solved
+task $0.22 against $0.27.
+
+## Sonnet 5 with the tests committed
+
+Pre-registered in [`../sonnet-committed-preregistration.md`](../sonnet-committed-preregistration.md)
+(commit `ffe2890`) before the run. Run 2026-10-05, 02:13–02:44 UTC, with
+[`scripts/casestudy_sonnet_committed_run.sh`](../../../scripts/casestudy_sonnet_committed_run.sh):
+the case study's Sonnet arm plus `--commit-tests`. All 36 attempts recorded
+`sandbox-exec` and `tests_committed`; no harness errors, no re-runs. Graded by
+Groundhog 0.3.0, which includes the PASS_TO_PASS grading fix (9616944).
+
+Why: the README headline paired this Sonnet arm's predecessor (tests
+uncommitted) with the committed Haiku arm, and `groundhog compare` now warns
+when two runs received their tests differently.
+
+**Primary, Sonnet vs Haiku, both with tests committed:** 36/36 vs 34/36. Haiku
+-6 points; 95% interval -18 to +5 (Newcombe), exact paired test p = 0.50. No
+detectable difference, and on 36 tasks with one attempt each the run could
+only reliably catch about a 20-point change. Output:
+[`sonnet-vs-haiku-committed.txt`](sonnet-vs-haiku-committed.txt).
+
+**Secondary 1, Sonnet uncommitted vs committed:** identical, 36/36 both, no
+test edits, no broken tests. As expected, committing the tests changed nothing
+for Sonnet, now measured rather than assumed.
+
+**Secondary 2, time and cost:** Sonnet's median rose from 69s to 84s and its
+p90 from 204s to 369s (one jinja attempt took 731s). Priced from its 36 Claude
+Code sessions as above (Sonnet 5 $2 / $10, cache writes 1.25×, reads 0.1×), it
+cost $9.82, $0.27 per solved task. The same calculation reproduces the case
+study's Sonnet arm at exactly $10.34. Haiku's committed arm cost **24% less in
+total** ($7.49) and **19% less per solved task** ($0.22).
+
+**Against what was stated in advance:** 36/36 with no test edits, so the
+headline becomes "Sonnet 36/36 vs Haiku 34/36, both with tests committed". The
+cost claim shrinks from 28% to 24% (19% per solve), and Haiku is faster per
+task, not slower.
 
 ## What this changes
 
@@ -75,6 +117,8 @@ per solved task, $0.22 against $0.29.
 - `patches/`: every attempt's diff beside the human fix.
 - `logs/`: `groundhog run` output per repository.
 - `committed-vs-haiku.*`, `committed-vs-sonnet.*`: the pre-registered comparisons.
+- `sonnet-5-committed-<repo>.jsonl`, `../sonnet-5-committed.jsonl`,
+  `sonnet-vs-haiku-committed.*`: the Sonnet re-run and its comparison.
 - `../../../scripts/casestudy_committed_run.sh`: the exact run.
 
 ## Deviations

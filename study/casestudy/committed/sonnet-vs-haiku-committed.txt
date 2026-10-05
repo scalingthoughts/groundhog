@@ -1,0 +1,50 @@
+
+              PASS RATE            95% CI
+sonnet-5          100%        90% – 100%
+haiku-4.5          94%         82% – 98%
+
+change             -6%   over 36 shared tasks
+
+PAIRED TEST (McNemar, exact)
+  solved by sonnet-5 only:  2
+  solved by haiku-4.5 only:  0
+  solved by both:  34    neither: 0
+
+  no detectable difference (p = 0.500)
+  Difference: haiku-4.5 -6 points against sonnet-5, but the 95% interval, -18 to +5, includes no change.
+  Interval: Newcombe's paired score interval.
+
+  Only 2 tasks differ between the conditions. That is too few to detect anything but a very large effect — treat a null result here as 'we do not know', not 'no difference'.
+  With 36 tasks × 1 attempt, this run reliably detects only changes of about 20 points or more; smaller ones can hide in it.
+  ab --plan runs a small pilot and says how many tasks and repeats you'd need.
+  To detect a change this size (-6 points) at 1 attempt(s) per task you'd need about 143 tasks; you have 36.
+
+HOW THEY WORKED  per attempt, shared tasks only
+                              sonnet-5   haiku-4.5
+target tests passed               100%         97%
+broke passing tests                 0%          6%
+edited a test                       0%          0%
+harness error/timeout               0%          3%
+median time                        84s         77s
+median files touched                 1           1
+  broke other tests: sonnet-5 0/36 (0%–10%), haiku-4.5 2/36 (2%–18%), paired p = 0.50
+  Tool-call figures are recorded by the built-in loop only; external agents' calls are not visible to the harness.
+
+COST AND TIME  shared tasks only
+                              sonnet-5   haiku-4.5
+total cost                     unknown     unknown
+cost per solved task           unknown     unknown
+median time                        84s         77s
+p90 time                          378s        182s
+  Cost: unknown for sonnet-5 and haiku-4.5; the agent did not report its spend (Claude Code does with --output-format json).
+
+BY DIFFICULTY  solved, per tier
+            tasks      sonnet-5     haiku-4.5
+easy           25         25/25         25/25
+medium          8           8/8           7/8
+hard            3           3/3           2/3
+
+solved by sonnet-5, not haiku-4.5  (why the other side failed)
+  Expose converter as a decorator (#1541)       target passed, broke 2 other test(s)
+  test on trio, fix all missing aclose related  timed out
+

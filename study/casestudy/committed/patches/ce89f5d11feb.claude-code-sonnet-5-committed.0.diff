@@ -1,0 +1,14 @@
+diff --git a/src/attr/exceptions.py b/src/attr/exceptions.py
+index 3b7abb8..50d9ff2 100644
+--- a/src/attr/exceptions.py
++++ b/src/attr/exceptions.py
+@@ -19,6 +19,9 @@ class FrozenError(AttributeError):
+     msg = "can't set attribute"
+     args: ClassVar[tuple[str]] = [msg]
+ 
++    def __init__(self, *args):
++        super().__init__(*(args or (self.msg,)))
++
+ 
+ class FrozenInstanceError(FrozenError):
+     """

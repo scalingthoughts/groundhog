@@ -1,0 +1,187 @@
+diff --git a/src/click/_compat.py b/src/click/_compat.py
+index 5672f25..8507a50 100644
+--- a/src/click/_compat.py
++++ b/src/click/_compat.py
+@@ -506,7 +506,7 @@ def should_strip_ansi(
+         if stream is None:
+             stream = sys.stdin
+         elif hasattr(stream, "color"):
+-            # ._termui_impl.MaybeStripAnsi handles stripping ansi itself,
++            # ._termui_impl._PagerWriter handles stripping ansi itself,
+             # so we don't need to strip it here
+             return False
+         return not isatty(stream) and not _is_jupyter_kernel_output(stream)
+diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index 4f8c091..73275e4 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -394,20 +394,53 @@ class ProgressBar(t.Generic[V]):
+             self.render_progress()
+ 
+ 
+-class MaybeStripAnsi(io.TextIOWrapper):
+-    def __init__(self, stream: t.IO[bytes], *, color: bool, **kwargs: t.Any):
+-        super().__init__(stream, **kwargs)
++class _PagerWriter:
++    """Wraps the stream yielded to the pager user, stripping ANSI codes when
++    ``color`` is disabled.
++
++    Each pager backend owns the lifecycle of the stream it hands in here, so
++    :meth:`close` only flushes. For a text stream backed by a binary buffer, a
++    private :class:`io.TextIOWrapper` is built around that buffer using the
++    preferred encoding; :meth:`close` detaches it instead of closing it, so
++    the shared buffer survives both an explicit ``close`` and garbage
++    collection of this wrapper.
++    """
++
++    def __init__(self, stream: t.BinaryIO | t.TextIO, *, color: bool) -> None:
+         self.color = color
++        self._closed = False
++        self._wrapper: io.TextIOWrapper | None = None
++
++        if _has_binary_buffer(stream):
++            encoding = get_best_encoding(stream)
++            self._wrapper = io.TextIOWrapper(stream.buffer, encoding=encoding)
++            self._stream: t.IO[t.Any] = self._wrapper
++        else:
++            self._stream = stream
+ 
+     def write(self, text: str) -> int:
+         if not self.color:
+             text = strip_ansi(text)
+-        return super().write(text)
++        return self._stream.write(text)
++
++    def flush(self) -> None:
++        self._stream.flush()
++
++    def close(self) -> None:
++        if self._closed:
++            return
++        self._closed = True
++        self.flush()
++        if self._wrapper is not None:
++            self._wrapper.detach()
++
++    def __getattr__(self, name: str) -> t.Any:
++        return getattr(self._stream, name)
+ 
+ 
+ def _pager_contextmanager(
+     color: bool | None = None,
+-) -> t.ContextManager[tuple[t.BinaryIO | t.TextIO, str, bool]]:
++) -> t.ContextManager[tuple[t.BinaryIO | t.TextIO, bool]]:
+     """Decide what method to use for paging through text."""
+     stdout = _default_text_stdout()
+ 
+@@ -447,37 +480,26 @@ def get_pager_file(color: bool | None = None) -> t.Generator[t.TextIO, None, Non
+     :param color: controls if the pager supports ANSI colors or not.  The
+                   default is autodetection.
+     """
+-    with _pager_contextmanager(color=color) as (stream, encoding, color):
+-        # Split streams by capabilities rather than the abstract TextIO /
+-        # BinaryIO annotations: buffered text streams can be unwrapped to bytes,
+-        # while other streams are yielded as-is.
+-        wrapper: MaybeStripAnsi | None = None
+-        if _has_binary_buffer(stream):
+-            # Text stream backed by a binary buffer.
+-            wrapper = MaybeStripAnsi(stream.buffer, color=color, encoding=encoding)
+-            stream = wrapper
++    with _pager_contextmanager(color=color) as (stream, color):
++        # Narrow the BinaryIO | TextIO union that _pager_contextmanager
++        # yields; the caller writes text to the pager.
++        writer = _PagerWriter(stream, color=color)
+         try:
+-            # Narrow the BinaryIO | TextIO union that _pager_contextmanager
+-            # yields; the caller writes text to the pager.
+-            yield t.cast(t.TextIO, stream)
++            yield t.cast(t.TextIO, writer)
+         finally:
+-            try:
+-                stream.flush()
+-            finally:
+-                # Hand the binary buffer back to the pager that produced it
+-                # rather than letting this TextIOWrapper close it on garbage
+-                # collection. The pager owns the buffer's lifecycle: subprocess
+-                # pipes and temp files are closed by their own helpers, while a
+-                # borrowed stdout must stay open for the caller. detach() runs
+-                # even if flush() raised, so the buffer is never closed here.
+-                if wrapper is not None:
+-                    wrapper.detach()
++            # The pager backend owns the underlying stream's lifecycle:
++            # subprocess pipes and temp files are closed by their own
++            # helpers, while a borrowed stdout must stay open for the
++            # caller. _PagerWriter.close() only flushes (and, for a binary
++            # buffer, detaches its private text layer), so it never closes
++            # what it wraps.
++            writer.close()
+ 
+ 
+ @contextlib.contextmanager
+ def _pipepager(
+     cmd_parts: list[str], color: bool | None = None
+-) -> t.Iterator[tuple[t.BinaryIO | t.TextIO, str, bool]]:
++) -> t.Iterator[tuple[t.BinaryIO | t.TextIO, bool]]:
+     """Page through text by feeding it to another program.
+ 
+     Invokes the pager via :class:`subprocess.Popen` with an ``argv`` list
+@@ -545,9 +567,8 @@ def _pipepager(
+         text=True,
+     )
+     stdin = t.cast(t.BinaryIO, c.stdin)
+-    encoding = get_best_encoding(stdin)
+     try:
+-        yield stdin, encoding, color
++        yield stdin, color
+     except BrokenPipeError:
+         # In case the pager exited unexpectedly, ignore the broken pipe error.
+         pass
+@@ -587,7 +608,7 @@ def _pipepager(
+ @contextlib.contextmanager
+ def _tempfilepager(
+     cmd_parts: list[str], color: bool | None = None
+-) -> t.Iterator[tuple[t.BinaryIO | t.TextIO, str, bool]]:
++) -> t.Iterator[tuple[t.BinaryIO | t.TextIO, bool]]:
+     """Page through text by invoking a program on a temporary file.
+ 
+     Used as the primary pager strategy on Windows (where piping to
+@@ -625,7 +646,6 @@ def _tempfilepager(
+ 
+     import tempfile
+ 
+-    encoding = get_best_encoding(sys.stdout)
+     if color is None:
+         color = False
+     # On Windows, NamedTemporaryFile cannot be opened by another process
+@@ -633,7 +653,7 @@ def _tempfilepager(
+     # rather than using a contextmanager here.
+     f = tempfile.NamedTemporaryFile(mode="w", delete=False)
+     try:
+-        yield t.cast(t.BinaryIO, f), encoding, color
++        yield t.cast(t.BinaryIO, f), color
+         f.flush()
+         f.close()
+         subprocess.call([str(cmd_path), f.name])
+@@ -649,7 +669,7 @@ def _tempfilepager(
+ @contextlib.contextmanager
+ def _nullpager(
+     stream: t.TextIO, color: bool | None = None
+-) -> t.Iterator[tuple[t.TextIO, str, bool]]:
++) -> t.Iterator[tuple[t.TextIO, bool]]:
+     """Simply print unformatted text. This is the ultimate fallback. Don't close the
+     output stream in this case, since it's coming from elsewhere rather than our
+     internal helpers.
+@@ -658,12 +678,10 @@ def _nullpager(
+     borrowed stream, it is not closed by a ``with`` block. The wrapper that
+     :func:`get_pager_file` builds around it is detached rather than closed.
+     """
+-    encoding = get_best_encoding(stream)
+-
+     if color is None:
+         color = False
+ 
+-    yield _KeepOpenFile(stream), encoding, color  # type: ignore[misc]
++    yield _KeepOpenFile(stream), color  # type: ignore[misc]
+ 
+ 
+ class Editor:

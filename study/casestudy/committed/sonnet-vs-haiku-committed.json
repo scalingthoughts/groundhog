@@ -1,0 +1,137 @@
+{
+  "baseline_rate": 1.0,
+  "current_rate": 0.9444,
+  "delta": -0.0556,
+  "shared_tasks": 36,
+  "p_value": 0.5,
+  "significant": false,
+  "verdict": "no detectable difference (p = 0.500)",
+  "effect": {
+    "tasks": 36,
+    "a_rate": 1.0,
+    "b_rate": 0.9444,
+    "delta": -0.0556,
+    "ci95": [
+      -0.1814,
+      0.0489
+    ],
+    "p_value": 0.5,
+    "method": "newcombe",
+    "differing_tasks": 2,
+    "repeats": false,
+    "kind": "unclear"
+  },
+  "power": {
+    "tasks": 36,
+    "repeats": 1,
+    "detectable": 0.2041,
+    "with_5_repeats": null,
+    "tasks_for_this_change": 143
+  },
+  "cost": {
+    "baseline": {
+      "attempts": 36,
+      "solved": 36,
+      "priced_attempts": 0,
+      "total_usd": null,
+      "usd_per_solve": null,
+      "median_seconds": 83.8,
+      "p90_seconds": 378.5,
+      "input_tokens": null,
+      "output_tokens": null
+    },
+    "current": {
+      "attempts": 36,
+      "solved": 34,
+      "priced_attempts": 0,
+      "total_usd": null,
+      "usd_per_solve": null,
+      "median_seconds": 77.0,
+      "p90_seconds": 181.7,
+      "input_tokens": null,
+      "output_tokens": null
+    },
+    "verdict": "Cost: unknown for sonnet-5 and haiku-4.5; the agent did not report its spend (Claude Code does with --output-format json)."
+  },
+  "risks": {
+    "broke_tests": {
+      "baseline": [
+        0,
+        36
+      ],
+      "current": [
+        2,
+        36
+      ],
+      "p_value": 0.5
+    },
+    "edited_tests": {
+      "baseline": [
+        0,
+        36
+      ],
+      "current": [
+        0,
+        36
+      ],
+      "p_value": 1.0
+    }
+  },
+  "behaviour": {
+    "baseline": {
+      "target_passed": 1.0,
+      "broke_tests": 0.0,
+      "edited_tests": 0.0,
+      "errored": 0.0,
+      "median_seconds": 83.75,
+      "median_files": 1.0,
+      "median_calls": null,
+      "tool_error_rate": null,
+      "median_first_edit": null,
+      "from_text": null
+    },
+    "current": {
+      "target_passed": 0.9722222222222222,
+      "broke_tests": 0.05555555555555555,
+      "edited_tests": 0.0,
+      "errored": 0.027777777777777776,
+      "median_seconds": 77.0,
+      "median_files": 1.0,
+      "median_calls": null,
+      "tool_error_rate": null,
+      "median_first_edit": null,
+      "from_text": null
+    }
+  },
+  "by_difficulty": [
+    {
+      "tier": "easy",
+      "tasks": 25,
+      "baseline": 25,
+      "current": 25
+    },
+    {
+      "tier": "medium",
+      "tasks": 8,
+      "baseline": 8,
+      "current": 7
+    },
+    {
+      "tier": "hard",
+      "tasks": 3,
+      "baseline": 3,
+      "current": 2
+    }
+  ],
+  "lost": [
+    {
+      "task": "Expose converter as a decorator (#1541)",
+      "why": "target passed, broke 2 other test(s)"
+    },
+    {
+      "task": "test on trio, fix all missing aclose related warnings (#1960)",
+      "why": "timed out"
+    }
+  ],
+  "won": []
+}
