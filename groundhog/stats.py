@@ -163,6 +163,7 @@ def tasks_needed(baseline: float, effect: float, power: float = 0.80) -> int:
 #   each task's repeats together.
 
 from fractions import Fraction
+from statistics import NormalDist
 from math import lcm
 import random
 
@@ -222,14 +223,67 @@ def newcombe_paired(both: int, b_only: int, a_only: int, neither: int, z: float 
     return (max(-1.0, p1 - p2 - delta), min(1.0, p1 - p2 + epsilon))
 
 
+def _betainc(a: float, b: float, x: float) -> float:
+    """Regularized incomplete beta I_x(a, b), by Lentz's continued fraction."""
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    if x > (a + 1) / (a + b + 2):
+        return 1.0 - _betainc(b, a, 1 - x)
+    front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b)
+                     + a * math.log(x) + b * math.log(1 - x)) / a
+    tiny = 1e-300
+    c, d = 1.0, 1.0 - (a + b) * x / (a + 1)
+    d = 1.0 / (d if abs(d) > tiny else tiny)
+    f = d
+    for m in range(1, 300):
+        for num in (m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)),
+                    -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1))):
+            d = 1.0 + num * d
+            d = 1.0 / (d if abs(d) > tiny else tiny)
+            c = 1.0 + num / c
+            c = c if abs(c) > tiny else tiny
+            f *= c * d
+        if abs(c * d - 1.0) < 1e-14:
+            break
+    return front * f
+
+
+def t_quantile(q: float, df: int) -> float:
+    """The q-quantile of Student's t with df degrees of freedom (exact, by bisection)."""
+    def cdf(t: float) -> float:
+        tail = 0.5 * _betainc(df / 2, 0.5, df / (df + t * t))
+        return 1 - tail if t > 0 else tail
+    lo, hi = -1e4, 1e4
+    for _ in range(200):
+        mid = (lo + hi) / 2
+        if cdf(mid) < q:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+
 def task_bootstrap(diffs: list[float], seed: int = 0, resamples: int = 10000) -> tuple[float, float]:
-    """95% percentile interval for the mean per-task difference, resampling tasks."""
+    """95% expanded percentile interval for the mean per-task difference, resampling tasks.
+
+    The plain percentile bootstrap is too narrow on small task sets: in
+    study/power/coverage.py it covered 94% on average at 20-36 tasks with
+    repeats, and 90% in the worst cell. The expanded percentile (Hesterberg
+    2015) reads the bootstrap at the tail Phi(-sqrt(n/(n-1)) * t(n-1)) instead
+    of 2.5%, which brings average coverage to 95% at the cost of an interval
+    about 5% wider at 36 tasks.
+    """
     n = len(diffs)
     if n == 0:
         return (-1.0, 1.0)
     rng = random.Random(seed)
     means = sorted(sum(rng.choices(diffs, k=n)) / n for _ in range(resamples))
-    return (means[int(0.025 * resamples)], means[int(0.975 * resamples) - 1])
+    tail = 0.025
+    if n >= 2:
+        tail = NormalDist().cdf(-math.sqrt(n / (n - 1)) * t_quantile(0.975, n - 1))
+    return (means[int(tail * resamples)], means[min(resamples - 1, math.ceil((1 - tail) * resamples) - 1)])
 
 
 @dataclass

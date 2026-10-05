@@ -9,8 +9,10 @@ Each task contributes its solve fraction on each side (2/3 with three
 attempts, not a majority vote), and the verdict is an exact paired sign-flip
 test on the per-task differences. With one attempt per task it is exactly
 McNemar's test. The difference comes with a 95% interval, Newcombe's paired
-score interval for one attempt per task and otherwise a bootstrap over tasks
-that keeps each task's repeats together. A difference is called clear only
+score interval for one attempt per task and otherwise an expanded percentile
+bootstrap over tasks that keeps each task's repeats together. The plain
+percentile bootstrap covered only about 94% on 20-36 tasks; the expanded
+version (Hesterberg 2015) brings that to 95% (`study/power/coverage.py`). A difference is called clear only
 when the test and the interval agree (#72).
 
 In simulation this keeps false "clear" verdicts at or below 3.5%. Majority

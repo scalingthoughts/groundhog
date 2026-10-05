@@ -218,4 +218,21 @@ Reproduce with `python study/power/power.py && python study/power/signflip_check
 | 95% | 100 × 3 | 1.5 | 0 | 2.3% | 1.5% | 96.2% |
 | 95% | 100 × 3 | 1.5 | 10 | 99.7% | 0.0% | 95.8% |
 
-False "clear" verdicts stay at or below 3.5%, and power matches the sign-flip test above (for example 77% and 89% for a 10-point drop at 36 × 5). The intervals run a little narrow on small task sets, covering 91-93% instead of 95%; the percentile bootstrap is known to do this at n ≤ 36. A BCa or studentized bootstrap would fix it, and the requirement that the test agree with the interval already keeps the clear-verdict error rate under 5%.
+False "clear" verdicts stay at or below 3.5%, and power matches the sign-flip test above (for example 77% and 89% for a 10-point drop at 36 × 5). The intervals run a little narrow on small task sets, covering 91-93% instead of 95%; the percentile bootstrap is known to do this at n ≤ 36. The requirement that the test agree with the interval already keeps the clear-verdict error rate under 5%.
+
+## Addendum 2: fixing the interval with repeats
+
+`coverage.py` measures candidate 95% intervals on the same model (72 cells, 1,000 runs each, 2,000 resamples). The under-coverage above was narrower than first thought: Newcombe's interval, used with one attempt per task, is fine (mean 96.4%, never below 94.6%). The shortfall is the percentile bootstrap used with repeats on 20-36 tasks.
+
+| interval (repeats, 20-36 tasks) | mean coverage | worst cell | width at 36 tasks |
+|---|---|---|---|
+| percentile bootstrap (shipped in #72) | 94.0% | 90.4% | 0.131 |
+| BCa bootstrap | 92.5% | 88.4% | — |
+| studentized bootstrap | 90.7% | 72.1% | — |
+| t interval | 94.9% | 90.1% | 0.139 |
+| **expanded percentile bootstrap** | **95.1%** | **91.8%** | 0.138 |
+
+BCa and the studentized bootstrap, the usual recommendations, do worse here: per-task differences are discrete and often all zero, which breaks their acceleration and standard-error estimates. The expanded percentile (Hesterberg 2015) reads the bootstrap distribution at the tail Φ(−√(n/(n−1))·t₀.₉₇₅,ₙ₋₁) instead of 2.5%, and is now what `stats.task_bootstrap` does. The remaining low cells are near the ceiling with 20 tasks, where the differences are strongly skewed.
+
+Re-running `validate_shipped.py` with it, the repeat cells cover 93-96% (they were 91-96%). Clear-verdict rates are unchanged, and "borderline" verdicts fall (15% to 9% at 20 × 3 with a 10-point drop), because the test and the interval disagree less often.
+

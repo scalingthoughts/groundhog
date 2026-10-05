@@ -68,8 +68,9 @@ and is what makes a 40-task set usable at all.
 each side (with `--repeats 3`, a task solved twice counts as 2/3), and the
 verdict is an exact paired sign-flip test on those per-task differences, which
 with one attempt per task is exactly McNemar's test. The 95% interval is
-Newcombe's paired score interval with one attempt per task, and a bootstrap
-over tasks that keeps each task's repeats together otherwise; `compare` calls
+Newcombe's paired score interval with one attempt per task, and an expanded
+percentile bootstrap over tasks that keeps each task's repeats together
+otherwise; `compare` calls
 a difference clear only when the test and the interval agree, and says
 "borderline" when they don't.
 
