@@ -43,8 +43,8 @@ python -m groundhog compare results/names-plain.jsonl results/names-descriptive.
     --label-a plain --label-b descriptive
 ```
 
-Your agent gets a prepared git worktree and a prompt file; what it does in
-between is entirely yours. Placeholders available in `--agent-cmd` are
+Your agent gets a prepared checkout (the parent commit, with the task's tests
+committed on top) and a prompt file; what it does in between is entirely yours. Placeholders available in `--agent-cmd` are
 `{prompt_file}`, `{prompt}`, `{repo}` and `{test_cmd}`, and the same values are
 exported as `GROUNDHOG_PROMPT_FILE` and `GROUNDHOG_TEST_CMD`.
 
@@ -63,9 +63,11 @@ The comparison is paired on tasks and tested with an exact McNemar test.
 effect, and pass/fail is a lossy instrument for detecting one — you are
 collapsing an entire session into a single bit. A 45-task run generates on the
 order of 1,500 tool calls, and naming should move *tool-selection* behaviour long
-before it moves solve rate. Instrumentation for that is
-[#9](https://github.com/scalingthoughts/groundhog/issues/9); until it lands, expect a
-null result on a small task set and do not read it as "naming does not matter".
+before it moves solve rate. The built-in loop records tool calls, tool errors
+and the turn of the first edit for every attempt
+([#9](https://github.com/scalingthoughts/groundhog/issues/9)), and `compare` prints
+them; look there first, and do not read a null solve-rate result on a small
+task set as "naming does not matter".
 
 ## Statistical power — read this before designing the study
 
@@ -101,6 +103,8 @@ A Groundhog number is meaningless without the task set that produced it. Report:
 - the repositories, and the commit range mined from each
 - how many candidates were validated, and how many rejected
 - the model, the turn limit, and `--repeats`
+- whether attempts were sandboxed, and how the task's tests were delivered
+  (committed, the default since 0.3, or `--uncommitted-tests`)
 - the Groundhog version or commit
 
 Two studies that both say "42% on Groundhog" are not comparable unless those
