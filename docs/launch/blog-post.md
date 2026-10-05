@@ -14,7 +14,7 @@ tags: ['machine learning', 'evaluation', 'coding-agents', 'llm']
      - the study link at the end resolves (Pages is off since the move
        to the scalingthoughts org) -->
 
-Can we switch Claude Code from Sonnet 5 to Haiku 4.5, which costs half as much per token, without making it worse on real code? I replayed 36 real bug fixes from seven open-source Python projects against both, sandboxed so the agent couldn't look up the answer. Sonnet solved 36, Haiku 34: two tasks apart, which is too few to tell a real drop from luck. One of Haiku's two misses is the interesting one: it made the task's tests pass and broke two other tests, which most scoring would have counted as a fix. The switch saved 24%, not 50%, because Haiku used more tokens. And the first run pinned the blame for three misses on Haiku that belonged to my own tool, which a second run caught. Groundhog is the tool: it turns past bugs and features from your git history into replayable tests for your coding agent, so you can run the same real tasks before and after any change and see what got better, what got worse, and what broke.
+Can we switch Claude Code from Sonnet 5 to Haiku 4.5, which costs half as much per token, without making it worse on real code? I replayed 36 real bug fixes from seven open-source Python projects against both, sandboxed so the agent couldn't look up the answer. Sonnet solved 36, Haiku 34: two tasks apart, which is too few to tell a real drop from luck. One of Haiku's two misses is the interesting one: it made the task's tests pass and broke two other tests, which most scoring would have counted as a fix. The switch saved 25%, not 50%, because Haiku used more tokens. And the first run pinned the blame for three misses on Haiku that belonged to my own tool, which a second run caught. Groundhog is the tool: it turns past bugs and features from your git history into replayable tests for your coding agent, so you can run the same real tasks before and after any change and see what got better, what got worse, and what broke.
 
 ## The question: can we use the cheaper model?
 
@@ -33,10 +33,10 @@ Everything below was written down and committed before the first run.
 | Broke other tests | 0 | 2 | 1 |
 | Edited or reverted a test | 0 | 0 | 3 |
 | Median time per task | 84s | 77s | 77s |
-| Cost, API-equivalent | $9.82 | $7.49 | $8.22 |
-| Cost per solved task | $0.27 | $0.22 | $0.25 |
+| Cost, API-equivalent | $11.35 | $8.50 | $9.25 |
+| Cost per solved task | $0.32 | $0.25 | $0.28 |
 
-The first two columns both had the task's tests delivered as a commit (more on why below); they ran separately, Haiku on 26 September and Sonnet on 5 October, rather than interleaved. Sonnet's first run, with the tests uncommitted, also solved 36/36 in 69 seconds median for $10.34.
+The first two columns both had the task's tests delivered as a commit (more on why below); they ran separately, Haiku on 26 September and Sonnet on 5 October, rather than interleaved. Sonnet's first run, with the tests uncommitted, also solved 36/36 in 69 seconds median for $11.89.
 
 **The answer is "no clear drop", and that's the honest one.** Two tasks flipped, both toward Sonnet. On 36 tasks that can't be separated from luck (the statistics say p = 0.5; the setup was designed knowing this could happen). A team deciding this on its own code would want 100 or more tasks, or several attempts per task. What Groundhog does give you is the two tasks to go and read:
 
@@ -45,7 +45,7 @@ The first two columns both had the task's tests delivered as a commit (more on w
 
 **The first run blamed Haiku for something that was my fault.** In the first run, Haiku lost three tasks the same way: Groundhog had handed it the task's new tests as uncommitted changes, and Haiku ran `git diff`, saw test changes it hadn't made, and reverted them with `git checkout`, `git restore` or `git stash`. Sonnet never did. It looked like a model habit worth warning people about. So I wrote down a second run changing only that one thing: the tests arrive as a commit instead. Haiku touched a test **zero** times. The "habit" was Groundhog's doing. The click task it had lost that way was now solved; the attrs and jinja tasks still failed, for the real reasons above. The table shows both runs. Since 0.3, committed tests are Groundhog's default, and `compare` warns if two runs were handed their tests differently.
 
-**Cost didn't halve.** Haiku is half Sonnet's per-token price, but the run cost 24% less: $0.22 per solved task against $0.27. Haiku's sessions have a long, expensive tail. These runs predate Groundhog reading Claude Code's own cost report, so the figures come from the token counts in Claude Code's session logs, priced at API list rates ($2/$10 per million input/output tokens for Sonnet 5, $1/$5 for Haiku 4.5, cache reads at a tenth of input). On a subscription, the real cost is plan usage, not dollars.
+**Cost didn't halve.** Haiku is half Sonnet's per-token price, but the run cost 25% less: $0.25 per solved task against $0.32. Haiku's sessions have a long, expensive tail. These runs predate Groundhog reading Claude Code's own cost report, so the figures come from the token counts in Claude Code's session logs, priced at API list rates ($2/$10 per million input/output tokens for Sonnet 5, $1/$5 for Haiku 4.5, cache writes at twice input, cache reads at a tenth). On a subscription, the real cost is plan usage, not dollars.
 
 **The sandbox replication held.** The same 36 tasks had run with Sonnet 5 earlier that day *without* the sandbox and scored 35/36, with one attempt known to have read the fix off the disk (more below). Sandboxed, Sonnet scored 36/36.
 
@@ -140,6 +140,8 @@ The repository comes from the pack, and Groundhog checks the task file against t
 **The environment cache was silently choosing tasks.** Groundhog installed each repo in editable mode, which points Python at the latest checkout. For commits that *added* a new module, the old checkout didn't have it, so Python quietly loaded the future version, the tests passed "without the fix", and the task was rejected. Whether that happened depended on whether a leftover cache pointed at a deleted folder. The effect was to bias every task set against "add a new module" work. It's fixed, with a test that validates the same task on a cold cache and a warm one.
 
 **The demo broke the day the sandbox landed.** Its scripted agents fetched their fixes from git history, which the new isolation correctly blocked, so for a few hours the ten-second demo showed every agent, honest one included, scoring 0/3. A test now requires the honest agent to win.
+
+**I priced the cache wrong.** The first cost figures charged cache writes at 1.25 times input, the five-minute cache's rate. Once Groundhog recorded Claude Code's own cost for each attempt, 36 Sonnet attempts matched their token counts only at twice input, the one-hour cache Claude Code uses: within 1.5% every time, against 9 to 25% low before. Every dollar figure here was recomputed; the Haiku saving moved from 24% to 25%.
 
 **And the case study's first run, above,** blamed a model for a harness artifact until a second run checked.
 

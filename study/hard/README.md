@@ -21,8 +21,10 @@ mined from the case study's seven repositories and not in the case study.
 |---|---:|---:|
 | Tasks | 27 hard | 25 easy, 8 medium, 3 hard |
 | Median / p90 / max time | 168s / 318s / 539s | 69s / 204s / 640s |
-| API-equivalent cost, total | $15.25 | $10.34 |
-| Cost per task (mean / median) | $0.56 / $0.43 | $0.29 / $0.19 |
+| API-equivalent cost, total | $17.22 | $11.89 |
+| Cost per task (mean / median) | $0.64 / $0.49 | $0.33 / $0.23 |
+
+Costs recomputed on 2026-10-05 with cache writes at 2× input, which Claude Code's own cost reports confirm; see the correction in `../casestudy/README.md`.
 
 Per repository, after the fix: attrs 7/7, click 6/6, werkzeug 5/5,
 marshmallow 5/5, httpx 2/2, rich 2/2.

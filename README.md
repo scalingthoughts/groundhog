@@ -19,7 +19,7 @@ after    Claude Code + Haiku 4.5   the same 36 tasks         34/36 solved
          2 tasks got worse, 0 got better: too few to call a real drop
          attrs: passed its tests, broke 2 others   ← the one to read
          jinja: ran out of time
-         Haiku cost 24% less, not the 50% its price suggests
+         Haiku cost 25% less, not the 50% its price suggests
 ```
 
 That is a real run, not a mock-up, with both setups handed the task's tests
@@ -186,7 +186,7 @@ Add `--fail-on-regression` for CI.
 Next to the quality verdict, `ab` and `compare` report each side's total
 cost, cost per solved task and median and p90 time, and one line putting
 the two together ("No detectable quality difference (95% interval -18 to
-+5 points); haiku at 19% less per solve"). Cost comes from the agent's own
++5 points); haiku at 21% less per solve"). Cost comes from the agent's own
 report: the `claude-code` preset asks for `--output-format stream-json
 --verbose` (plain `--output-format json` gives cost but not tool calls), so add
 that to a custom `--agent-cmd` running Claude Code. Agents that report

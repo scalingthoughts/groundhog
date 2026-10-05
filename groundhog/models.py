@@ -30,7 +30,9 @@ from dataclasses import dataclass, field
 # GROUNDHOG_PRICING=/path/to/prices.json
 DEFAULT_PRICING: dict[str, tuple[float, float]] = {
     "claude-opus-5": (15.0, 75.0),
-    "claude-sonnet-5": (3.0, 15.0),
+    # Sonnet 5 and Haiku 4.5 checked on 2026-10-05 against Claude Code's own reported
+    # costs (36 Sonnet attempts within 1.5%; a recorded Haiku trace exactly).
+    "claude-sonnet-5": (2.0, 10.0),
     "claude-haiku-4-5": (1.0, 5.0),
     "gpt-5.2": (1.25, 10.0),
     "gpt-5-mini": (0.25, 2.0),

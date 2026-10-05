@@ -18,8 +18,8 @@ uncommitted changes. All 36 attempts recorded `sandbox-exec` and
 | Broke passing tests | 1 | 2 | 0 | 0 |
 | Agent timeouts | 0 | 1 | 0 | 0 |
 | Median / p90 time | 77s / 183s | 77s / 176s | 69s / 204s | 84s / 369s |
-| API-equivalent cost, total | $8.22 | $7.49 | $10.34 | $9.82 |
-| Cost per solved task | $0.25 | $0.22 | $0.29 | $0.27 |
+| API-equivalent cost, total | $9.25 | $8.50 | $11.89 | $11.35 |
+| Cost per solved task | $0.28 | $0.25 | $0.33 | $0.32 |
 
 The last column was added on 2026-10-05; see
 [Sonnet 5 with the tests committed](#sonnet-5-with-the-tests-committed) below.
@@ -60,11 +60,13 @@ passing tests are broken. Haiku's F2P-only score is 35/36 in both arms.
 ## Cost
 
 Priced as in the case study, from Claude Code's session logs at API list rates
-(Haiku 4.5 $1 / $5 per million input / output tokens, cache writes 1.25×,
-cache reads 0.1×). The committed arm cost $7.49, 28% less than the case
-study's Sonnet arm ($10.34); per solved task, $0.22 against $0.29. Against
-Sonnet with the tests committed too, it is 24% less ($9.82), and per solved
-task $0.22 against $0.27.
+(Haiku 4.5 $1 / $5 per million input / output tokens, cache writes 2×,
+cache reads 0.1×). The committed arm cost $8.50, 29% less than the case
+study's Sonnet arm ($11.89); per solved task, $0.25 against $0.33. Against
+Sonnet with the tests committed too, it is 25% less ($11.35), and per solved
+task $0.25 against $0.32.
+
+**Correction, 2026-10-05:** these figures first priced cache writes at 1.25× input. Claude Code's own cost reports, recorded per attempt since #47, match its token counts only at **2× input** for cache writes (the one-hour cache): across 36 Sonnet 5 attempts, $2 / $10 with 2× writes lands within 1.5% of every reported cost, and 1.25× is 9-25% low. All dollar figures here were recomputed from the same session logs at 2×; the comparisons between arms moved by a point or two.
 
 ## Sonnet 5 with the tests committed
 
@@ -91,14 +93,13 @@ for Sonnet, now measured rather than assumed.
 
 **Secondary 2, time and cost:** Sonnet's median rose from 69s to 84s and its
 p90 from 204s to 369s (one jinja attempt took 731s). Priced from its 36 Claude
-Code sessions as above (Sonnet 5 $2 / $10, cache writes 1.25×, reads 0.1×), it
-cost $9.82, $0.27 per solved task. The same calculation reproduces the case
-study's Sonnet arm at exactly $10.34. Haiku's committed arm cost **24% less in
-total** ($7.49) and **19% less per solved task** ($0.22).
+Code sessions as above (Sonnet 5 $2 / $10, cache writes 2×, reads 0.1×), it
+cost $11.35, $0.32 per solved task. Haiku's committed arm cost **25% less in
+total** ($8.50) and **21% less per solved task** ($0.25).
 
 **Against what was stated in advance:** 36/36 with no test edits, so the
 headline becomes "Sonnet 36/36 vs Haiku 34/36, both with tests committed". The
-cost claim shrinks from 28% to 24% (19% per solve), and Haiku is faster per
+cost claim shrinks from 29% to 25% (21% per solve), and Haiku is faster per
 task, not slower.
 
 ## What this changes

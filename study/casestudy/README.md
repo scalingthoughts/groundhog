@@ -19,8 +19,8 @@ Every attempt ran under `--sandbox required` (all 72 recorded `sandbox-exec`).
 | Harness errors | 0 | 0 |
 | Median time per task | 69s | 77s |
 | p90 / max time | 204s / 640s | 183s / 525s |
-| API-equivalent cost, total | $10.34 | $8.22 |
-| API-equivalent cost, median task | $0.19 | $0.12 |
+| API-equivalent cost, total | $11.89 | $9.25 |
+| API-equivalent cost, median task | $0.23 | $0.15 |
 
 **Primary analysis, as pre-registered:** exact McNemar on the 36 pairs.
 Solved by Sonnet only: 3. By Haiku only: 0. By both: 33. **p = 0.25: no
@@ -66,14 +66,16 @@ and broke 2 others, and jinja timed out. The click task was solved.
 Groundhog does not read Claude Code's spend yet. These figures come from the
 token counts in Claude Code's own session logs (`~/.claude/projects/`), priced at
 API list rates: Sonnet 5 $2 / $10 per million input / output tokens, Haiku 4.5
-$1 / $5, cache writes at 1.25× input, cache reads at 0.1× input. Both arms ran
+$1 / $5, cache writes at 2× input, cache reads at 0.1× input. Both arms ran
 on a subscription, so the marginal cost here was plan usage, not dollars.
 
-Haiku is half Sonnet's price per token, but the Haiku arm cost only **20% less**
-in total. The median task was 34% cheaper, the mean only 21%: Haiku's
+Haiku is half Sonnet's price per token, but the Haiku arm cost only **22% less**
+in total. The median task was 35% cheaper, the mean only 21%: Haiku's
 sessions have a long, expensive tail, so it spent more tokens than Sonnet to
-get through the same tasks. Cost per *solved* task: Sonnet $0.29,
-Haiku $0.25.
+get through the same tasks. Cost per *solved* task: Sonnet $0.33,
+Haiku $0.28.
+
+**Correction, 2026-10-05:** these figures first priced cache writes at 1.25× input. Claude Code's own cost reports, recorded per attempt since #47, match its token counts only at **2× input** for cache writes (the one-hour cache): across 36 Sonnet 5 attempts, $2 / $10 with 2× writes lands within 1.5% of every reported cost, and 1.25× is 9-25% low. All dollar figures here were recomputed from the same session logs at 2×; the comparisons between arms moved by a point or two.
 
 ## Replication of the frontier run
 
