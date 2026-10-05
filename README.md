@@ -124,10 +124,32 @@ Verdict
   claude-sonnet-5 solved 36/36, claude-haiku-4-5 solved 34/36.
   No clear difference: 2 task(s) got worse and 0 got better, which 36 tasks
   can't tell apart from luck. More tasks or --repeats would settle it.
+  Difference: claude-haiku-4-5 -6 points against claude-sonnet-5, but the 95%
+  interval, -18 to +5, includes no change.
+  With 36 tasks × 1 attempt, this run reliably detects only changes of about
+  20 points or more; smaller ones can hide in it.
+  ab --plan runs a small pilot and says how many tasks and repeats you'd need.
+  Attempts that broke other tests: claude-sonnet-5 0/36, claude-haiku-4-5 2/36 (paired p = 0.50).
   Got worse with claude-haiku-4-5:
     Expose converter as a decorator (#1541)             target passed, broke 2 other test(s)
     test on trio, fix all missing aclose related        timed out
 ```
+
+**How many tasks?** Fewer than you'd hope can detect much. A few dozen tasks
+with one attempt each catch only changes of about 20 points, so the verdict
+always says what the run could have seen. To size a run before paying for it:
+
+```bash
+groundhog ab ~/src/myrepo --agent claude-code --before ... --after ... \
+    --plan --min-effect 10          # pilot: 6 tasks × 2 attempts per side
+groundhog ab ~/src/myrepo --agent claude-code --before ... --after ... \
+    --repeats 3 --sample 40 --seed 1   # what the plan suggested
+```
+
+`--sample N --seed S` takes a reproducible random subset; `--limit N` takes the
+first N, which is not random. Repeats are usually the cheaper lever: five
+attempts on 36 tasks catch about a 10-point drop. The method and its checks are
+in [docs/ab-statistics.md](docs/ab-statistics.md).
 
 `--before` and `--after` are added to the agent's command, so anything the
 agent takes on its command line can be the change. `--before-cmd` and

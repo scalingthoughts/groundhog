@@ -18,7 +18,7 @@ from pathlib import Path
 
 from statistics import median
 
-from .stats import mcnemar, outcomes, paired_effect, tasks_needed, wilson
+from .stats import detectable, diff_floor, mcnemar, noise, outcomes, paired_effect, tasks_for, wilson
 
 BOLD, DIM, GREEN, RED, RESET = "\033[1m", "\033[2m", "\033[32m", "\033[31m", "\033[0m"
 
@@ -126,6 +126,40 @@ def risk_rows(a: list[dict], b: list[dict]) -> list[dict]:
     return rows
 
 
+def power(a: list[dict], b: list[dict], effect) -> dict:
+    """What this run could have detected (#73), for the verdict and the JSON.
+
+    `detectable` is the smallest change, in solve-rate points, that this many
+    tasks at these repeats find 80% of the time; `with_5_repeats` is the same
+    with five attempts per task, when the run had repeats to estimate attempt
+    luck from; `tasks_for_this_change` is how many tasks this run's own effect
+    would need.
+    """
+    nz = noise(a, b)
+    out = {"tasks": nz.tasks, "repeats": nz.repeats,
+           "detectable": round(detectable(nz.tasks, nz.variance, nz.repeats), 4),
+           "with_5_repeats": None, "tasks_for_this_change": None}
+    if nz.within is not None and nz.repeats < 5:
+        out["with_5_repeats"] = round(detectable(nz.tasks, nz.at(5), 5), 4)
+    if effect.delta:
+        out["tasks_for_this_change"] = tasks_for(
+            effect.delta, max(nz.variance, diff_floor(effect.delta, nz.repeats)))
+    return out
+
+
+def power_lines(info: dict) -> list[str]:
+    """The power note in words, for verdicts that did not find a clear difference."""
+    pts = lambda x: f"{x * 100:.0f}"
+    attempts = "attempt" if info["repeats"] == 1 else "attempts"
+    lines = [f"With {info['tasks']} tasks × {info['repeats']} {attempts}, this run reliably detects only "
+             f"changes of about {pts(info['detectable'])} points or more; smaller ones can hide in it."]
+    if info["with_5_repeats"] is not None:
+        lines.append(f"With --repeats 5 on the same tasks: about {pts(info['with_5_repeats'])} points.")
+    elif info["repeats"] == 1:
+        lines.append("ab --plan runs a small pilot and says how many tasks and repeats you'd need.")
+    return lines
+
+
 def effect_verdict(effect, label_a: str, label_b: str) -> str:
     """One line for the detailed report and the JSON: which way, and how sure."""
     return {
@@ -177,6 +211,8 @@ def plain_verdict(result, lost: list[tuple[str, str]], won: list[tuple[str, str]
                      f"which {n} tasks can't tell apart from luck. More tasks or --repeats would settle it.")
     if effect and effect.differing:
         lines.append(effect.describe(label_a, label_b))
+    if effect and kind in ("unclear", "borderline", "identical"):
+        lines.extend(power_lines(power(a, b, effect)))
     if a is not None and b is not None:
         for row in risk_rows(a, b):
             if row["a"] or row["b"]:
@@ -310,11 +346,14 @@ def main() -> int:
     note = result.power_note()
     if note:
         print(f"\n  {DIM}{note}{RESET}")
-    if abs(delta) > 0 and not effect.significant:
-        need = tasks_needed(result.a_rate, abs(delta) or 0.05)
-        if need:
-            print(f"  {DIM}An unpaired study of this effect would need ~{need} tasks; "
-                  f"you have {result.shared_tasks}.{RESET}")
+    reach = power(a, b, effect)
+    if effect.kind not in ("better", "worse"):
+        for line in power_lines(reach):
+            print(f"  {DIM}{line}{RESET}")
+        if reach["tasks_for_this_change"]:
+            print(f"  {DIM}To detect a change this size ({effect.delta * 100:+.0f} points) at "
+                  f"{reach['repeats']} attempt(s) per task you'd need about "
+                  f"{reach['tasks_for_this_change']} tasks; you have {effect.tasks}.{RESET}")
 
     shared = set(outcomes(a)) & set(outcomes(b))
     a_shared = [r for r in a if r["task_id"] in shared]
@@ -366,6 +405,7 @@ def main() -> int:
         "significant": effect.kind in ("better", "worse"),
         "verdict": effect_verdict(effect, cfg.label_a, cfg.label_b),
         "effect": effect.as_dict(),
+        "power": reach,
         "risks": {r["key"]: {"baseline": [r["a"], r["a_n"]], "current": [r["b"], r["b_n"]],
                              "p_value": round(r["p_value"], 5)} for r in risks},
         "behaviour": {"baseline": ba, "current": bb},

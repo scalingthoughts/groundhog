@@ -689,6 +689,18 @@ def execute(cfg: argparse.Namespace, tasks: list[dict], models: list[str],
     return records, spent, skipped_for_budget, unpriced
 
 
+
+def sample_tasks(tasks: list[dict], n: int, seed: int) -> list[dict]:
+    """A reproducible random subset of n tasks.
+
+    Seeded, and ordered by sha first so the same seed picks the same tasks
+    whatever order the file happens to be in.
+    """
+    import random
+    if n >= len(tasks):
+        return list(tasks)
+    return random.Random(seed).sample(sorted(tasks, key=lambda t: t["sha"]), n)
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("repo", nargs="?", help="path or URL (optional with --pack)")
@@ -797,11 +809,7 @@ def main() -> int:
     if cfg.limit:
         tasks = tasks[: cfg.limit]
     if cfg.sample and cfg.sample < len(tasks):
-        # Seeded, and ordered by sha so the same seed picks the same tasks
-        # whatever order the file happens to be in.
-        import random
-        tasks = sorted(tasks, key=lambda t: t["sha"])
-        tasks = random.Random(cfg.seed).sample(tasks, cfg.sample)
+        tasks = sample_tasks(tasks, cfg.sample, cfg.seed)
         print(f"sampled {cfg.sample} tasks with seed {cfg.seed}", file=sys.stderr)
     if cfg.system_prompt:
         if cfg.agent_cmd:

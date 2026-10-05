@@ -139,6 +139,21 @@ def test_end_to_end_on_the_demo_repo(tmp_path):
         cwd=work, env=env, capture_output=True, text=True, timeout=900)
     assert fresh.returncode == 0, fresh.stderr[-2000:]
     assert "idle solved 0/1, honest solved 0/1." in fresh.stderr
+    # --plan runs a pilot in its own folder and leaves the real results alone (#73).
+    real = (out / "honest.jsonl").read_text()
+    plan = subprocess.run(
+        [sys.executable, "-m", "groundhog", "ab", str(repo), "--before-cmd", "true", "--after-cmd", "false",
+         "--labels", "idle,honest", "--plan", "--pilot-tasks", "2", "--seed", "3", "--no-color"],
+        cwd=work, env=env, capture_output=True, text=True, timeout=900)
+    assert plan.returncode == 0, plan.stderr[-2000:]
+    assert "Plan, from a pilot of 2 tasks × 2 attempts per setup" in plan.stderr
+    assert len((out / "plan" / "idle.jsonl").read_text().splitlines()) == 4
+    assert (out / "honest.jsonl").read_text() == real
+    # --limit and --sample pick tasks two different ways.
+    both = subprocess.run(
+        [sys.executable, "-m", "groundhog", "ab", str(repo), "--before-cmd", "true", "--after-cmd", "false",
+         "--limit", "1", "--sample", "1"], cwd=work, env=env, capture_output=True, text=True, timeout=60)
+    assert both.returncode == 2 and "use one" in both.stderr
 
 
 class TestSetupMismatch:

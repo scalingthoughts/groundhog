@@ -117,6 +117,61 @@ def mark(record: dict | None, colour: bool) -> str:
     return f"{g}{'solved':<6}{x}" if record["solved"] else f"{r}{'failed':<6}{x}"
 
 
+def plan_lines(before: list[dict], after: list[dict], a: str, z: str, available: int,
+               min_effect: float, cfg: argparse.Namespace) -> list[str]:
+    """What the pilot says the real run needs, in words and one table."""
+    from statistics import median
+    from .stats import detectable, diff_floor, noise, tasks_for
+    nz = noise(before, after)
+    if nz.tasks < 2:
+        return ["\nThe pilot finished fewer than two tasks on both sides, so there is nothing to plan from."]
+    records = before + after
+    secs = median([r["seconds"] for r in records if r.get("seconds")] or [0.0])
+    costs = [r["cost_usd"] for r in records if r.get("cost_usd") is not None]
+    cost = median(costs) if costs else None
+    after_rate = sum(r["solved"] for r in after) / len(after)
+    pts = lambda v: f"{v * 100:.0f}"
+    lines = [f"\nPlan, from a pilot of {nz.tasks} tasks × {nz.repeats} attempts per setup",
+             f"  {a} solved {nz.before_rate:.0%} of pilot attempts, {z} {after_rate:.0%}."]
+    tally: dict[tuple[str, str], list[bool]] = {}
+    for r in records:
+        tally.setdefault((r["model"], r["task_id"]), []).append(bool(r["solved"]))
+    mixed = sum(1 for v in tally.values() if len(v) > 1 and 0 < sum(v) < len(v))
+    lines.append(f"  Luck: on {mixed} of {len(tally)} task-and-setup pairs the attempts disagreed.")
+    lines.append(f"\n  To detect a change of {pts(min_effect)} points (80% of the time, p < 0.05):")
+    head = f"  {'repeats':>8}{'tasks needed':>14}{'attempts':>10}{'agent time':>12}"
+    lines.append(head + (f"{'cost':>9}" if cost is not None else ""))
+    best = None
+    for r in (1, 2, 3, 5):
+        var = max(nz.at(r), diff_floor(min_effect, r))
+        need = tasks_for(min_effect, var)
+        attempts = 2 * need * r
+        hours = attempts * secs / 3600
+        row = f"  {r:>8}{need:>14}{attempts:>10}{hours:>10.1f} h"
+        if cost is not None:
+            row += f"{'$' + format(attempts * cost, '.0f'):>9}"
+        if need > available:
+            row += f"   more than the {available} tasks you have"
+        elif best is None or attempts < best[2]:
+            best = (r, need, attempts)
+        lines.append(row)
+    lines.append(f"  {'':>8}{'':>14}{'':>10}  serial; --jobs divides it")
+    if best:
+        r, need, _ = best
+        pick = "" if need >= available else f" --sample {need} --seed {cfg.seed}"
+        lines.append(f"\n  Suggested: groundhog ab ... --repeats {r}{pick}")
+    else:
+        reach = detectable(available, nz.at(5), 5)
+        lines.append(f"\n  Even 5 attempts on all {available} tasks only detects about {pts(reach)} points. "
+                     f"Mine more tasks (a wider --since), or accept a larger --min-effect.")
+    if nz.before_rate >= 1 - min_effect:
+        lines.append(f"\n  {a} already solves {nz.before_rate:.0%}: there is little room above it, so this "
+                     f"run can catch a regression but can't show an improvement of {pts(min_effect)} points.")
+    lines.append(f"\n  A pilot of {nz.tasks} tasks gives rough numbers; --pilot-tasks 10 firms them up. "
+                 f"The pilot's results stay in its own folder and don't count toward the real run.")
+    return lines
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("repo", nargs="?", help="path or URL (optional with --pack)")
@@ -128,8 +183,18 @@ def main() -> int:
     ap.add_argument("--before-cmd", help="the whole command for the current setup, instead of --before")
     ap.add_argument("--after-cmd", help="the whole command for the changed setup, instead of --after")
     ap.add_argument("--labels", help="names for the two setups, e.g. sonnet,haiku")
-    ap.add_argument("--limit", type=int, default=0, help="use only the first N tasks (0 for all)")
+    ap.add_argument("--limit", type=int, default=0,
+                    help="use only the first N tasks (0 for all); not random, see --sample")
+    ap.add_argument("--sample", type=int, default=0, metavar="N",
+                    help="a reproducible random subset of N tasks (see --seed)")
+    ap.add_argument("--seed", type=int, default=0, help="seed for --sample and the --plan pilot")
     ap.add_argument("--repeats", type=int, default=1, help="attempts per task per setup")
+    ap.add_argument("--plan", action="store_true",
+                    help="run a small pilot, then say how many tasks and repeats the real run needs")
+    ap.add_argument("--pilot-tasks", type=int, default=6, help="tasks in the --plan pilot")
+    ap.add_argument("--pilot-repeats", type=int, default=2, help="attempts per task per setup in the pilot")
+    ap.add_argument("--min-effect", type=float, default=10.0, metavar="POINTS",
+                    help="for --plan: the smallest change in solve rate, in points, worth detecting")
     ap.add_argument("--since", default="12 months ago", help="how far back to mine, if there are no tasks yet")
     ap.add_argument("--stability", type=int, default=2)
     ap.add_argument("--min-difficulty", choices=("easy", "medium", "hard"), default="easy",
@@ -153,6 +218,12 @@ def main() -> int:
                     help="exit 1 if the changed setup is clearly worse (for CI)")
     ap.add_argument("--no-color", action="store_true")
     cfg = ap.parse_args()
+    if cfg.limit and cfg.sample:
+        ap.error("--limit and --sample pick tasks two different ways; use one")
+    if cfg.plan and cfg.pilot_repeats < 2:
+        ap.error("--pilot-repeats must be at least 2: the pilot measures how much attempts vary")
+    if cfg.plan and not 0 < cfg.min_effect < 100:
+        ap.error("--min-effect is in points, between 0 and 100")
     pack = packs.resolve_cli(ap, cfg)
 
     import os
@@ -200,34 +271,50 @@ def main() -> int:
     set_hash = task_set_hash(tasks)
     if cfg.limit:
         tasks = tasks[: cfg.limit]
+    elif cfg.sample and cfg.sample < len(tasks):
+        from .run import sample_tasks
+        tasks = sample_tasks(tasks, cfg.sample, cfg.seed)
 
     task_set = f"pack-{pack.name}-{pack.version}" if pack else f"tasks-{set_hash}"
     out = cfg.out_dir or home / "ab" / task_set / f"{a}-vs-{z}"
     setup = {a: before_cmd, z: after_cmd, "tasks": str(tasks_path), "task_set": set_hash,
              "commit_tests": cfg.commit_tests, "sandbox": cfg.sandbox}
-    if cfg.fresh and out.exists():
+    stale = out / "plan" if cfg.plan else out
+    if cfg.fresh and stale.exists():
         import shutil
-        shutil.rmtree(out)
+        shutil.rmtree(stale)
     problem = setup_mismatch(out / "setups.json", setup)
     if problem:
         say(f"{out} holds results from a different setup: {problem}.\n"
             f"Pooling them would compare different things. Re-run with --fresh to start over, "
             f"or pass --labels or --out-dir to keep both.")
         return 2
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "setups.json").write_text(json.dumps(setup, indent=2))
+    available = len(tasks)
+    repeats = cfg.repeats
+    if cfg.plan:
+        # The pilot keeps its own results, so it never mixes into the real run's.
+        from .run import sample_tasks
+        tasks = sample_tasks(tasks, cfg.pilot_tasks, cfg.seed)
+        repeats = cfg.pilot_repeats
+        out = out / "plan"
     (out / "tasks").mkdir(parents=True, exist_ok=True)
     (out / "logs").mkdir(exist_ok=True)
-    (out / "setups.json").write_text(json.dumps(setup, indent=2))
     selected = out / "selected-tasks.jsonl"
     selected.write_text("".join(json.dumps(t) + "\n" for t in tasks))
     results = {a: out / f"{a}.jsonl", z: out / f"{z}.jsonl"}
     commands = {a: before_cmd, z: after_cmd}
 
     width = max(len(a), len(z)) + 2
-    say(f"\n{b}Same {len(tasks)} tasks, two setups{x}")
+    if cfg.plan:
+        say(f"\n{b}Pilot: {len(tasks)} of {available} tasks, {repeats} attempts each, two setups{x}")
+    else:
+        say(f"\n{b}Same {len(tasks)} tasks, two setups{x}")
     say(f"  {a:<{width}}{d}{before_cmd}{x}")
     say(f"  {z:<{width}}{d}{after_cmd}{x}\n")
 
-    common = ["--repeats", str(cfg.repeats), "--timeout", str(cfg.timeout),
+    common = ["--repeats", str(repeats), "--timeout", str(cfg.timeout),
               "--agent-timeout", str(cfg.agent_timeout), "--sandbox", cfg.sandbox, "--resume"]
     for path in cfg.sandbox_deny:
         common += ["--sandbox-deny", str(path)]
@@ -261,6 +348,13 @@ def main() -> int:
             f"{z} {mark(outcome(results[z], task_id, z), colour)}")
 
     from .compare import flips, load, plain_verdict
+    if cfg.plan:
+        ids = {t["sha"][:12] for t in tasks}
+        before_records = [r for r in load(results[a]) if r["task_id"] in ids]
+        after_records = [r for r in load(results[z]) if r["task_id"] in ids]
+        for line in plan_lines(before_records, after_records, a, z, available, cfg.min_effect / 100, cfg):
+            say(line)
+        return 0
     from .stats import mcnemar
     # Only this run's tasks: an earlier, larger --limit leaves records for others.
     ids = {t["sha"][:12] for t in tasks}

@@ -311,3 +311,112 @@ def paired_effect(a: list[dict], b: list[dict], key=lambda r: bool(r["solved"]),
         tasks=n, a_rate=float(sum(ra.values()) / n), b_rate=float(sum(rb.values()) / n),
         low=low, high=high, p_value=sign_flip_p(diffs, seed), method=method,
         differing=sum(1 for d in diffs if d != 0), repeats=repeats)
+
+
+# --- Paired power (#73) ---------------------------------------------------------
+#
+# How many tasks a paired comparison needs, and the smallest change a finished
+# run could have detected. The verdict's test works on per-task differences
+# d = (after's solve fraction) - (before's), so power depends on the effect E
+# and the variance of d. With one attempt per task this is the McNemar sample
+# size of Connor (1987), where Var(d) = (discordant share) - E^2; with repeats
+# Var(d) splits into how much tasks really differ (between) plus attempt luck
+# (within / repeats), which is why repeats help. Normal approximation; checked
+# against simulation in study/power/.
+
+from statistics import NormalDist
+
+_N = NormalDist()
+
+
+def diff_floor(effect: float, repeats: int = 1) -> float:
+    """The smallest Var(d) any setup with this effect can have.
+
+    One attempt per task makes d -1, 0 or 1, so Var(d) >= |E|(1-|E|). With R
+    repeats the least noisy way to move the mean by E is to move every task by
+    E, leaving only attempt luck: |E|(1-|E|)/R.
+    """
+    e = min(abs(effect), 1.0)
+    return e * (1 - e) / max(1, repeats)
+
+
+def tasks_for(effect: float, variance: float, alpha: float = 0.05, power: float = 0.80) -> int:
+    """Tasks a paired test needs to detect `effect` with the given Var(d) under it."""
+    e = abs(effect)
+    if e == 0:
+        return 0
+    v = max(variance, 0.0)
+    za, zb = _N.inv_cdf(1 - alpha / 2), _N.inv_cdf(power)
+    return max(2, math.ceil((za * math.sqrt(v + e * e) + zb * math.sqrt(v)) ** 2 / (e * e)))
+
+
+def power_of(tasks: int, effect: float, variance: float, alpha: float = 0.05) -> float:
+    """Approximate power of the paired test with this many tasks."""
+    e, v = abs(effect), max(variance, 0.0)
+    if e == 0 or tasks <= 0:
+        return alpha
+    if v == 0:
+        return 1.0
+    za = _N.inv_cdf(1 - alpha / 2)
+    return _N.cdf((e * math.sqrt(tasks) - za * math.sqrt(v + e * e)) / math.sqrt(v))
+
+
+def detectable(tasks: int, variance: float = 0.0, repeats: int = 1,
+               alpha: float = 0.05, power: float = 0.80) -> float:
+    """The smallest change (0-1) this many tasks detect with the given power.
+
+    `variance` is Var(d) as measured; it is never taken below diff_floor, so a
+    run that happened to show no noise still gets an honest answer.
+    """
+    if tasks < 2:
+        return 1.0
+    lo, hi = 0.0, 1.0
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        if tasks_for(mid, max(variance, diff_floor(mid, repeats)), alpha, power) <= tasks:
+            hi = mid
+        else:
+            lo = mid
+    return hi
+
+
+@dataclass
+class Noise:
+    """What a run says about Var(d): how much tasks differ, and attempt luck."""
+
+    tasks: int
+    repeats: int            # typical attempts per task per side
+    variance: float         # Var(d) observed at these repeats
+    within: float | None    # attempt-luck variance of one attempt, both sides summed; None without repeats
+    between: float | None   # Var(d) left once attempt luck is removed
+    before_rate: float
+
+    def at(self, repeats: int) -> float:
+        """Var(d) expected with a different number of repeats."""
+        if self.within is None or self.between is None:
+            return self.variance
+        return self.between + self.within / max(1, repeats)
+
+
+def noise(a: list[dict], b: list[dict]) -> Noise:
+    """Estimate Noise from two runs over the same tasks."""
+    fa, fb = fractions_by_task(a), fractions_by_task(b)
+    shared = sorted(set(fa) & set(fb))
+    if len(shared) < 2:
+        return Noise(len(shared), 1, 0.0, None, None, 0.0)
+    diffs = [fb[t][0] / fb[t][1] - fa[t][0] / fa[t][1] for t in shared]
+    mean = sum(diffs) / len(diffs)
+    variance = sum((d - mean) ** 2 for d in diffs) / (len(diffs) - 1)
+    counts = sorted(n for t in shared for n in (fa[t][1], fb[t][1]))
+    repeats = counts[len(counts) // 2]
+    before_rate = sum(fa[t][0] / fa[t][1] for t in shared) / len(shared)
+    if min(counts) < 2:
+        return Noise(len(shared), repeats, variance, None, None, before_rate)
+
+    def luck(k: int, n: int) -> float:  # unbiased variance of one attempt
+        p = k / n
+        return p * (1 - p) * n / (n - 1)
+
+    within = sum(luck(*fa[t]) + luck(*fb[t]) for t in shared) / len(shared)
+    of_means = sum(luck(*fa[t]) / fa[t][1] + luck(*fb[t]) / fb[t][1] for t in shared) / len(shared)
+    return Noise(len(shared), repeats, variance, within, max(0.0, variance - of_means), before_rate)
