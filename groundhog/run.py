@@ -691,13 +691,15 @@ def execute(cfg: argparse.Namespace, tasks: list[dict], models: list[str],
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("repo", type=repo_arg, help="path or URL")
+    ap.add_argument("repo", nargs="?", help="path or URL (optional with --pack)")
     ap.add_argument("--models", default="external",
                     help="comma separated, e.g. anthropic:claude-opus-5,ollama:qwen3:8b "
                          "(see --list-providers)")
     ap.add_argument("--list-providers", action="store_true",
                     help="print every provider prefix with its endpoint and key variable")
     ap.add_argument("--tasks", type=Path, default=Path("tasks/validated.jsonl"))
+    ap.add_argument("--pack", metavar="NAME[@VERSION]",
+                    help="run a task pack installed with `warren install`; the repo defaults to its source")
     ap.add_argument("--out", type=Path, default=Path("results/results.jsonl"))
     ap.add_argument("--venv", type=Path, help="virtualenv to run tests inside (auto-built if omitted)")
     ap.add_argument("--no-auto-env", action="store_true")
@@ -755,6 +757,26 @@ def main() -> int:
             print(f"{prefix:<{width}}{url:<62}{unlock}")
         return 0
     cfg = ap.parse_args()
+
+    if cfg.pack:
+        from .packs import PackError, locate
+        if cfg.tasks != ap.get_default("tasks"):
+            ap.error("--pack and --tasks are alternatives; pass one")
+        try:
+            pack = locate(cfg.pack)
+        except PackError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        cfg.tasks = pack.tasks
+        cfg.repo = cfg.repo or pack.repo_url
+        print(f"pack {pack.name} {pack.version}: {pack.manifest.get('task_count')} tasks "
+              f"from {pack.repo_url}", file=sys.stderr)
+    if cfg.repo is None:
+        ap.error("the repo is required unless --pack names it")
+    try:
+        cfg.repo = repo_arg(cfg.repo)
+    except argparse.ArgumentTypeError as exc:
+        ap.error(str(exc))
 
     if cfg.agent:
         try:

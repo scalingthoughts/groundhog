@@ -68,6 +68,19 @@ class TestManifest:
         assert stamp["commit_range"] == ["2026-01-01", "2026-01-02"]
         assert stamp["task_count"] == 2
 
+    def test_is_a_validation_record(self, repo):
+        # What a shared task pack (warren) copies into its manifest.
+        from groundhog import __version__
+        subprocess.run(["git", "-C", str(repo), "remote", "add", "origin",
+                        "https://user:tok@github.com/o/r.git"], check=True)
+        stamp = validate.manifest(repo, self.tasks(["a"]), self.cfg())
+        assert stamp["groundhog_version"] == __version__
+        assert stamp["repo_url"] == "https://github.com/o/r.git", "credentials must not be recorded"
+        assert len(stamp["validated_at"]) == 10
+
+    def test_no_origin_records_an_empty_url(self, repo):
+        assert validate.manifest(repo, self.tasks(["a"]), self.cfg())["repo_url"] == ""
+
 
 class TestCutoffLookup:
     def test_matches_a_known_family(self):

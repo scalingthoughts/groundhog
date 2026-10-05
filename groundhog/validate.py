@@ -365,13 +365,20 @@ def manifest(repo: Path, tasks: list[dict], cfg) -> dict:
     comparison rather than failing. The hash makes that detectable, and makes
     `groundhog --version` plus a hash a sufficient citation -- which is what the
     README currently asks people to assemble by hand.
+
+    It is also the validation record a shared task pack points to (warren): what
+    was checked, by which version, on which repository, and when.
     """
+    from . import __version__
     ids = sorted(t["sha"] for t in tasks)
     digest = hashlib.sha256("\n".join(ids).encode()).hexdigest()[:16]
     dates = sorted(t.get("date", "") for t in tasks if t.get("date"))
     return {
         "repo": repo.name,
+        "repo_url": origin_url(repo),
         "head": git(repo, "rev-parse", "HEAD").strip(),
+        "groundhog_version": __version__,
+        "validated_at": time.strftime("%Y-%m-%d", time.gmtime()),
         "task_count": len(tasks),
         "commit_range": [dates[0][:10], dates[-1][:10]] if dates else [],
         "mined_since": getattr(cfg, "since", None),
@@ -380,6 +387,13 @@ def manifest(repo: Path, tasks: list[dict], cfg) -> dict:
         "stability_runs": max(1, int(getattr(cfg, "stability", 1) or 1)),
         "hash": digest,
     }
+
+
+def origin_url(repo: Path) -> str:
+    """The repository's origin remote, without any credentials in it; "" if none."""
+    url = subprocess.run(["git", "-C", str(repo), "remote", "get-url", "origin"],
+                         capture_output=True, text=True).stdout.strip()
+    return re.sub(r"^(https?://)[^/@]+@", r"\1", url)
 
 
 def deduplicate(tasks: list[dict]) -> tuple[list[dict], list[tuple[dict, dict]]]:

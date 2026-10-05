@@ -277,6 +277,23 @@ output. Test files are read-only. Scoring is
 FAIL_TO_PASS and PASS_TO_PASS, the same shape SWE-bench uses, and
 `groundhog export` writes SWE-bench instances.
 
+### Skip the mining: task packs
+
+Validation runs every candidate's tests several times, so mining a repo
+takes a while. `validate` writes a record next to its output
+(`tasks.manifest.json`: Groundhog version, repo, HEAD, stability runs,
+PASS_TO_PASS scope, date, task-set hash), and
+[warren](https://github.com/scalingthoughts/warren) packages the tasks and
+that record as a versioned, hash-checked pack:
+
+```bash
+warren install attrs-pack
+groundhog run --pack attrs-pack --agent claude-code     # the repo comes from the pack
+```
+
+`--pack NAME@VERSION` pins a version. Groundhog checks the task file against
+the pack's hash again before running.
+
 ## One run is also a leaderboard
 
 Race several agents or models once, with no "before", and `report` ranks
