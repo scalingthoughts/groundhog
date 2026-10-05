@@ -363,11 +363,13 @@ def main() -> int:
     result = mcnemar(before_records, after_records)
     lost, won = flips(before_records, after_records)
     say(f"\n{b}Verdict{x}")
-    for line in plain_verdict(result, lost, won, a, z, before_records, after_records):
+    for line in plain_verdict(result, lost, won, a, z, before_records, after_records,
+                              min_effect=cfg.min_effect / 100):
         say(f"  {line}")
 
     compare_cmd = [*py, "compare", str(results[a]), str(results[z]), "--label-a", a, "--label-b", z,
                    "--json", str(out / "compare.json"), "--no-color", "--tasks", str(tasks_path),
+                   "--min-effect", str(cfg.min_effect),
                    "--only-tasks", str(selected)]
     if cfg.fail_on_regression:
         compare_cmd.append("--fail-on-regression")

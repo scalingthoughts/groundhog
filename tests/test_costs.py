@@ -69,3 +69,24 @@ def test_plain_verdict_carries_the_cost_line():
     lost, won = compare.flips(a, b)
     text = "\n".join(compare.plain_verdict(stats.mcnemar(a, b), lost, won, "old", "new", a, b))
     assert "Same tasks solved; new at 50% less per solve" in text
+
+
+def test_min_effect_allows_a_bounded_claim_only_when_the_interval_supports_it():
+    # 200 tasks, one flip each way: the interval is tight around zero.
+    a = [rec(f"t{i}", i != 0, 0.30) for i in range(200)]
+    b = [rec(f"t{i}", i != 1, 0.18) for i in range(200)]
+    e = stats.paired_effect(a, b)
+    ca, cb = costs.summarise(a), costs.summarise(b)
+    assert "haiku is at most 10 points worse" in costs.cost_line(e, ca, cb, "sonnet", "haiku", 0.10)
+    # A 1-point margin is tighter than this interval can rule out.
+    tight = costs.cost_line(e, ca, cb, "sonnet", "haiku", 0.01)
+    assert tight.startswith("No detectable quality difference") and "can't rule out a 1-point drop" in tight
+
+
+def test_small_task_sets_cannot_claim_non_inferiority():
+    # The case study's shape: 36 tasks, interval -18 to +5. A 10-point margin is not ruled out.
+    a = [rec(f"t{i}", True, 0.29) for i in range(36)]
+    b = [rec(f"t{i}", i >= 2, 0.22) for i in range(36)]
+    line = costs.cost_line(stats.paired_effect(a, b), costs.summarise(a), costs.summarise(b),
+                           "sonnet", "haiku", 0.10)
+    assert line.startswith("No detectable quality difference") and "can't rule out a 10-point drop" in line

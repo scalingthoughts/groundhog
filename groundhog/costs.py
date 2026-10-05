@@ -76,12 +76,15 @@ def secs(x: float | None) -> str:
     return "unknown" if x is None else f"{x:.0f}s"
 
 
-def cost_line(effect, a: ArmCost, b: ArmCost, label_a: str, label_b: str) -> str:
+def cost_line(effect, a: ArmCost, b: ArmCost, label_a: str, label_b: str,
+              min_effect: float | None = None) -> str:
     """One sentence putting quality and price together, without overclaiming.
 
-    "As good" is never said: a null quality result is "no detectable
+    "As good" is never said. A null quality result is "no detectable
     difference", with its interval, because on a few dozen tasks that interval
-    is wide enough to hide a real drop.
+    is wide enough to hide a real drop. Only when the interval's lower end
+    rules out a drop of `min_effect` (ab's --min-effect) does the line say B
+    is no more than that much worse: a non-inferiority claim at that margin.
     """
     unknown = [label for label, arm in ((label_a, a), (label_b, b)) if arm.total_usd is None]
     if unknown:
@@ -104,8 +107,11 @@ def cost_line(effect, a: ArmCost, b: ArmCost, label_a: str, label_b: str) -> str
         return f"{label_b} solves less ({pts(effect.delta)} points, {span}) at {price} {per}."
     if effect.kind == "identical":
         return f"Same tasks solved; {label_b} at {price} {per}."
+    if min_effect is not None and effect.low > -min_effect:
+        return (f"{label_b} is at most {min_effect * 100:.0f} points worse ({span}) at {price} {per}.")
     return (f"No detectable quality difference ({span}); {label_b} at {price} {per}. "
-            f"That interval is not evidence the two are equally good.")
+            f"That interval is not evidence the two are equally good"
+            + (f": it can't rule out a {min_effect * 100:.0f}-point drop." if min_effect is not None else "."))
 
 
 def table(a: ArmCost, b: ArmCost, label_a: str, label_b: str) -> list[str]:

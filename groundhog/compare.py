@@ -174,7 +174,7 @@ def effect_verdict(effect, label_a: str, label_b: str) -> str:
 
 def plain_verdict(result, lost: list[tuple[str, str]], won: list[tuple[str, str]],
                   label_a: str, label_b: str, a: list[dict] | None = None,
-                  b: list[dict] | None = None) -> list[str]:
+                  b: list[dict] | None = None, min_effect: float | None = None) -> list[str]:
     """The answer in words, before any statistics: what got better, what got
     worse, by how much, whether that is more than luck, and which tasks to go
     and read."""
@@ -218,7 +218,7 @@ def plain_verdict(result, lost: list[tuple[str, str]], won: list[tuple[str, str]
         shared = set(outcomes(a)) & set(outcomes(b))
         ca = costs.summarise([r for r in a if r["task_id"] in shared])
         cb = costs.summarise([r for r in b if r["task_id"] in shared])
-        lines.append(costs.cost_line(effect, ca, cb, label_a, label_b))
+        lines.append(costs.cost_line(effect, ca, cb, label_a, label_b, min_effect))
     if a is not None and b is not None:
         for row in risk_rows(a, b):
             if row["a"] or row["b"]:
@@ -278,6 +278,9 @@ def main() -> int:
                     help="exit 1 if the current run is significantly worse")
     ap.add_argument("--json", type=Path)
     ap.add_argument("--tasks", type=Path, help="task file, for the difficulty breakdown on older results")
+    ap.add_argument("--min-effect", type=float, default=10.0, metavar="POINTS",
+                    help="the smallest quality drop that matters to you; a cheaper side is called "
+                         "'at most this much worse' only if the interval rules out a larger drop")
     ap.add_argument("--only-tasks", type=Path, metavar="FILE",
                     help="compare only the tasks in this task file, ignoring other records")
     ap.add_argument("--no-color", action="store_true", help="plain text; also honours NO_COLOR")
@@ -386,7 +389,7 @@ def main() -> int:
     print(f"{BOLD}{'':<26}{cfg.label_a:>12}{cfg.label_b:>12}{RESET}")
     for line in costs.table(cost_a, cost_b, cfg.label_a, cfg.label_b):
         print(line)
-    cost_verdict = costs.cost_line(effect, cost_a, cost_b, cfg.label_a, cfg.label_b)
+    cost_verdict = costs.cost_line(effect, cost_a, cost_b, cfg.label_a, cfg.label_b, cfg.min_effect / 100)
     print(f"  {cost_verdict}")
 
     tasks = None
