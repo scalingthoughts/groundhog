@@ -27,6 +27,28 @@ A fix only counts if the agent didn't fix one thing by breaking another, and
 didn't touch the tests. A harness that only checks the task's own tests
 would have scored that attrs attempt as solved.
 
+## What you can use it for
+
+1. **Pick a model or agent for your own code.** *Can we move from Sonnet to
+   Haiku, or from one agent to another, without losing quality on our
+   repository?* `groundhog ab` runs both on the same past tasks from your
+   history and reports what each solved and what it cost.
+2. **Catch an agent change that breaks things.** A model update, a new system
+   prompt or a new tool can quietly make your agent worse on your code.
+   `groundhog ab --fail-on-regression` (or `compare` on two saved runs) turns
+   that into a CI check.
+3. **Get fresh, uncontaminated tasks for an eval study.** `mine` and
+   `validate` turn a repository's recent or private history into tasks no
+   model has trained on. Scoring is strict, agents are sandboxed away from the
+   real fix, and `export` writes the tasks in SWE-bench format for other
+   harnesses.
+
+What it is **not** for: fine-tuning a prompt or a CLAUDE.md by a few points.
+One repository rarely has enough tasks to detect a small change, and a strong
+agent that already solves almost everything leaves no room to show a gain.
+`ab` prints the smallest change each run could have detected, and `ab --plan`
+estimates it before you spend anything ([`study/power/`](study/power/)).
+
 ## What an answer looks like
 
 The question above, *can we switch Claude Code from Sonnet 5 to the cheaper
