@@ -57,7 +57,9 @@ worth anything:
 - the test files must be byte-identical to what Groundhog handed over; an agent
   with a shell can edit them, and editing them fails the task
 
-The comparison is paired on tasks and tested with an exact McNemar test.
+The comparison is paired on tasks: an exact sign-flip test on per-task solve
+rates (McNemar's test when there is one attempt per task) and a 95% interval on
+the difference, so a result says how much as well as whether.
 
 **A caution specific to this experiment.** Tool naming is plausibly a small
 effect, and pass/fail is a lossy instrument for detecting one — you are
@@ -92,8 +94,10 @@ Practical consequences:
   you into the hundreds.
 - **Use `--repeats`.** Repeats reduce per-task noise but do not multiply your
   sample size; five attempts on 40 tasks is not 200 independent observations.
-  Groundhog collapses repeats by majority vote for exactly this reason.
-- **Report intervals, not point estimates.** `compare` prints Wilson intervals.
+  Groundhog uses per-task solve rates and resamples whole tasks for exactly
+  this reason.
+- **Report intervals, not point estimates.** `compare` prints Wilson intervals
+  per side and a paired interval on the difference.
   A benchmark number without one invites over-reading.
 
 ## Reporting results

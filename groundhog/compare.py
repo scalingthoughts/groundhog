@@ -18,7 +18,7 @@ from pathlib import Path
 
 from statistics import median
 
-from .stats import mcnemar, outcomes, tasks_needed, wilson
+from .stats import mcnemar, outcomes, paired_effect, tasks_needed, wilson
 
 BOLD, DIM, GREEN, RED, RESET = "\033[1m", "\033[2m", "\033[32m", "\033[31m", "\033[0m"
 
@@ -109,30 +109,79 @@ def flips(a: list[dict], b: list[dict]) -> tuple[list[tuple[str, str]], list[tup
     return lost, won
 
 
+RISKS = (
+    ("broke_tests", "broke other tests", lambda r: (r.get("broke_pass_to_pass") or 0) > 0),
+    ("edited_tests", "edited a test", lambda r: bool(r.get("tampered_with_tests"))),
+)
+
+
+def risk_rows(a: list[dict], b: list[dict]) -> list[dict]:
+    """Breakage and test edits per side: counts, Wilson intervals, and a paired test."""
+    rows = []
+    for key, what, pred in RISKS:
+        ka, kb = sum(map(pred, a)), sum(map(pred, b))
+        rows.append({"key": key, "what": what, "a": ka, "a_n": len(a), "b": kb, "b_n": len(b),
+                     "a_ci": wilson(ka, len(a)), "b_ci": wilson(kb, len(b)),
+                     "p_value": paired_effect(a, b, key=pred).p_value if (ka or kb) else 1.0})
+    return rows
+
+
+def effect_verdict(effect, label_a: str, label_b: str) -> str:
+    """One line for the detailed report and the JSON: which way, and how sure."""
+    return {
+        "identical": "identical on every task — nothing to test",
+        "better": f"{label_b} is better (p = {effect.p_value:.4f})",
+        "worse": f"{label_a} is better (p = {effect.p_value:.4f})",
+        "borderline": f"borderline (p = {effect.p_value:.3f}; the test and the interval disagree)",
+        "unclear": f"no detectable difference (p = {effect.p_value:.3f})",
+    }[effect.kind]
+
+
 def plain_verdict(result, lost: list[tuple[str, str]], won: list[tuple[str, str]],
                   label_a: str, label_b: str, a: list[dict] | None = None,
                   b: list[dict] | None = None) -> list[str]:
     """The answer in words, before any statistics: what got better, what got
-    worse, whether that is more than luck, and which tasks to go and read."""
+    worse, by how much, whether that is more than luck, and which tasks to go
+    and read."""
     n = result.shared_tasks
     if not n:
         return ["The two runs have no tasks in common, so there is nothing to compare."]
-    solved_a, solved_b = result.both + result.a_only, result.both + result.b_only
-    lines = [f"{label_a} solved {solved_a}/{n}, {label_b} solved {solved_b}/{n}."]
-    if not lost and not won:
+    effect = paired_effect(a, b) if a is not None and b is not None else None
+    if effect and effect.repeats:
+        lines = [f"{label_a} solved {effect.a_rate:.0%} of attempts, {label_b} {effect.b_rate:.0%}, "
+                 f"on {n} tasks with repeats."]
+    else:
+        solved_a, solved_b = result.both + result.a_only, result.both + result.b_only
+        lines = [f"{label_a} solved {solved_a}/{n}, {label_b} solved {solved_b}/{n}."]
+    kind = effect.kind if effect else (
+        "identical" if not lost and not won else
+        ("worse" if result.b_rate < result.a_rate else "better") if result.significant else "unclear")
+    p = effect.p_value if effect else result.p_value
+    if kind == "identical":
         lines.append("They solved exactly the same tasks: no difference to find.")
-    elif result.significant:
-        direction = "worse" if result.b_rate < result.a_rate else "better"
-        lines.append(f"{label_b} is clearly {direction} than {label_a}: "
-                     f"{len(lost)} task(s) got worse, {len(won)} got better (p = {result.p_value:.3f}).")
+    elif kind in ("better", "worse") and effect and effect.repeats:
+        lines.append(f"{label_b} is clearly {kind} than {label_a}: its solve rate changed on "
+                     f"{effect.differing} of {n} tasks (p = {p:.3f}).")
+    elif kind in ("better", "worse"):
+        lines.append(f"{label_b} is clearly {kind} than {label_a}: "
+                     f"{len(lost)} task(s) got worse, {len(won)} got better (p = {p:.3f}).")
+    elif kind == "borderline":
+        lines.append(f"Borderline: the paired test gives p = {p:.3f}, but the interval below "
+                     f"{'excludes' if effect.excludes_zero else 'includes'} no change. Treat it as a hint, "
+                     f"not a finding; more tasks or --repeats would settle it.")
+    elif effect and effect.repeats:
+        lines.append(f"No clear difference: the solve rate changed on {effect.differing} of {n} tasks, "
+                     f"which can't be told apart from luck. More tasks or --repeats would settle it.")
     else:
         lines.append(f"No clear difference: {len(lost)} task(s) got worse and {len(won)} got better, "
                      f"which {n} tasks can't tell apart from luck. More tasks or --repeats would settle it.")
+    if effect and effect.differing:
+        lines.append(effect.describe(label_a, label_b))
     if a is not None and b is not None:
-        ba, bb = behaviour(a), behaviour(b)
-        for key, what in (("broke_tests", "broke other tests"), ("edited_tests", "edited a test")):
-            if ba[key] or bb[key]:
-                lines.append(f"Attempts that {what}: {label_a} {ba[key]:.0%}, {label_b} {bb[key]:.0%}.")
+        for row in risk_rows(a, b):
+            if row["a"] or row["b"]:
+                lines.append(f"Attempts that {row['what']}: {label_a} {row['a']}/{row['a_n']}, "
+                             f"{label_b} {row['b']}/{row['b_n']} (paired p = {row['p_value']:.2f}).")
     tiers = by_difficulty(a or [], b or [])
     if len(tiers) >= 2:
         lines.append("By difficulty: " + "; ".join(
@@ -240,16 +289,28 @@ def main() -> int:
     colour = GREEN if delta > 0 else (RED if delta < 0 else "")
     print(f"\n{colour}{'change':<12}{delta:>+10.0%}{RESET}   over {result.shared_tasks} shared tasks")
 
-    print(f"\n{BOLD}PAIRED TEST (McNemar, exact){RESET}")
-    print(f"  solved by {cfg.label_a} only:  {result.a_only}")
-    print(f"  solved by {cfg.label_b} only:  {result.b_only}")
-    print(f"  solved by both:  {result.both}    neither: {result.neither}")
-    print(f"\n  {BOLD}{result.verdict(cfg.label_a, cfg.label_b)}{RESET}")
+    effect = paired_effect(a, b)
+    if effect.repeats:
+        print(f"\n{BOLD}PAIRED TEST (exact sign-flip test on per-task solve rates){RESET}")
+        print(f"  {cfg.label_a}: {effect.a_rate:.0%} of attempts, {cfg.label_b}: {effect.b_rate:.0%}; "
+              f"{effect.differing} of {effect.tasks} tasks differ")
+        print(f"  {DIM}(the pass rates above are majority votes per task){RESET}")
+    else:
+        print(f"\n{BOLD}PAIRED TEST (McNemar, exact){RESET}")
+        print(f"  solved by {cfg.label_a} only:  {result.a_only}")
+        print(f"  solved by {cfg.label_b} only:  {result.b_only}")
+        print(f"  solved by both:  {result.both}    neither: {result.neither}")
+    print(f"\n  {BOLD}{effect_verdict(effect, cfg.label_a, cfg.label_b)}{RESET}")
+    if effect.differing:
+        print(f"  {effect.describe(cfg.label_a, cfg.label_b)}")
+        how = ("Newcombe's paired score interval" if effect.method == "newcombe"
+               else "a bootstrap over tasks that keeps each task's repeats together")
+        print(f"  {DIM}Interval: {how}.{RESET}")
 
     note = result.power_note()
     if note:
         print(f"\n  {DIM}{note}{RESET}")
-    if abs(delta) > 0 and not result.significant:
+    if abs(delta) > 0 and not effect.significant:
         need = tasks_needed(result.a_rate, abs(delta) or 0.05)
         if need:
             print(f"  {DIM}An unpaired study of this effect would need ~{need} tasks; "
@@ -265,6 +326,12 @@ def main() -> int:
         if ba[key] is None and bb[key] is None:
             continue
         print(f"{label:<26}{fmt(ba[key], kind):>12}{fmt(bb[key], kind):>12}")
+    risks = risk_rows(a_shared, b_shared)
+    for row in risks:
+        if row["a"] or row["b"]:
+            ci = lambda lo_hi: f"{lo_hi[0]:.0%}–{lo_hi[1]:.0%}"
+            print(f"{DIM}  {row['what']}: {cfg.label_a} {row['a']}/{row['a_n']} ({ci(row['a_ci'])}), "
+                  f"{cfg.label_b} {row['b']}/{row['b_n']} ({ci(row['b_ci'])}), paired p = {row['p_value']:.2f}{RESET}")
     if ba["median_calls"] is None and bb["median_calls"] is None:
         print(f"{DIM}  Tool-call figures are recorded by the built-in loop only; "
               f"external agents' calls are not visible to the harness.{RESET}")
@@ -295,9 +362,12 @@ def main() -> int:
         "current_rate": round(result.b_rate, 4),
         "delta": round(delta, 4),
         "shared_tasks": result.shared_tasks,
-        "p_value": round(result.p_value, 5),
-        "significant": result.significant,
-        "verdict": result.verdict(cfg.label_a, cfg.label_b),
+        "p_value": round(effect.p_value, 5),
+        "significant": effect.kind in ("better", "worse"),
+        "verdict": effect_verdict(effect, cfg.label_a, cfg.label_b),
+        "effect": effect.as_dict(),
+        "risks": {r["key"]: {"baseline": [r["a"], r["a_n"]], "current": [r["b"], r["b_n"]],
+                             "p_value": round(r["p_value"], 5)} for r in risks},
         "behaviour": {"baseline": ba, "current": bb},
         "by_difficulty": [{"tier": t, "tasks": n, "baseline": sa, "current": sb} for t, n, sa, sb in tiers],
         "lost": [{"task": t, "why": w} for t, w in lost],
@@ -312,8 +382,9 @@ def main() -> int:
         print(f"\n{RED}FAIL: pass rate {result.b_rate:.0%} is below the floor of "
               f"{cfg.fail_under:.0%}{RESET}")
         status = 1
-    if cfg.fail_on_regression and result.significant and result.b_rate < result.a_rate:
-        print(f"\n{RED}FAIL: significant regression (p = {result.p_value:.4f}){RESET}")
+    if cfg.fail_on_regression and effect.kind == "worse":
+        print(f"\n{RED}FAIL: significant regression (p = {effect.p_value:.4f}, "
+              f"95% interval {effect.low * 100:+.0f} to {effect.high * 100:+.0f} points){RESET}")
         status = 1
     print()
     return status

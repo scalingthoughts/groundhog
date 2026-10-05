@@ -58,7 +58,8 @@ class TestPlainVerdict:
         assert "old solved 10/10, new solved 8/10." in text
         assert "No clear difference: 2 task(s) got worse and 0 got better" in text
         assert "Got worse with new:" in text and "target passed, broke 2 other test(s)" in text
-        assert "Attempts that broke other tests: old 0%, new 20%." in text
+        assert "Attempts that broke other tests: old 0/10, new 2/10 (paired p = 0.50)." in text
+        assert "Difference: new -20 points against old, but the 95% interval" in text
 
     def test_a_clear_regression_says_so(self):
         a = [rec(f"t{i}", True) for i in range(10)]

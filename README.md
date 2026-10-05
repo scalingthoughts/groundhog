@@ -45,6 +45,7 @@ PAIRED TEST (McNemar, exact)
   solved by both:  34    neither: 0
 
   no detectable difference (p = 0.500)
+  Difference: haiku-4.5 -6 points against sonnet-5, but the 95% interval, -18 to +5, includes no change.
 
 HOW THEY WORKED               sonnet-5   haiku-4.5
 target tests passed               100%         97%

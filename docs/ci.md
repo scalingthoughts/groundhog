@@ -56,6 +56,7 @@ PAIRED TEST (McNemar, exact)
   solved by both:  9    neither: 16
 
   after is better (p = 0.0352)
+  Difference: after +23 points against before (95% interval +4 to +38).
 ```
 
 **Why paired.** Comparing two aggregate percentages throws away the fact that
@@ -63,10 +64,20 @@ both runs faced the same tasks. McNemar's test uses only the tasks where the two
 conditions disagree, which removes task difficulty from the comparison entirely
 and is what makes a 40-task set usable at all.
 
+**How the difference is measured.** Each task contributes its solve rate on
+each side (with `--repeats 3`, a task solved twice counts as 2/3), and the
+verdict is an exact paired sign-flip test on those per-task differences, which
+with one attempt per task is exactly McNemar's test. The 95% interval is
+Newcombe's paired score interval with one attempt per task, and a bootstrap
+over tasks that keeps each task's repeats together otherwise; `compare` calls
+a difference clear only when the test and the interval agree, and says
+"borderline" when they don't.
+
 **Why `--repeats`.** Models are stochastic. One attempt per task per condition
-means you are partly measuring sampling noise. Three or more collapses each task
-to a majority outcome, which is what a reliability measurement should use —
-"solved at least once" rewards variance, which is the opposite of what you want.
+means you are partly measuring sampling noise. Repeats are used in full rather
+than collapsed to a majority vote, so a task going from 2/3 to 3/3 counts, and
+they narrow the interval. They do not multiply the sample size: five attempts
+on 40 tasks is still 40 tasks.
 
 ## In CI
 
