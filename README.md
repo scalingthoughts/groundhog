@@ -222,6 +222,30 @@ loop, tool calls and errors) and every task that flipped, with why the losing
 side failed. On 36 tasks, expect to catch big regressions, not small ones;
 `--repeats` runs each task several times when you need more.
 
+## Test a CLAUDE.md change
+
+The change people make most often isn't a flag; it's an edit to CLAUDE.md,
+AGENTS.md, `.claude/` or a rules file. Give `ab` the paths and two git refs
+(or two folders), and keep the command the same:
+
+```bash
+groundhog ab ~/src/myrepo --agent claude-code \
+    --files CLAUDE.md,.claude --before-files main --after-files my-branch \
+    --sample 30 --seed 1
+```
+
+Each side's files are laid over every task's workspace before the agent
+starts, so the two sides differ only in those files. The tasks are old
+commits, and many have their own CLAUDE.md from back then; by default it is
+replaced by the side's version, or removed if the side has none
+(`--files-policy merge` keeps it instead). The files arrive committed with the
+task's tests, are never counted as the agent's edits, and are hashed into
+`setups.json`, so changing them and re-running is refused rather than mixed
+with the old results. `--files-from PATH` reads the refs from another
+repository, which is what you want with `--pack`, where the repo under test is
+someone else's project. The sides are named after the refs: `main` vs
+`my-branch`.
+
 ## In CI
 
 ```yaml

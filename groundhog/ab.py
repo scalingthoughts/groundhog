@@ -105,6 +105,8 @@ def setup_mismatch(path: Path, new: dict) -> str:
             return f"{key} was {old.get(key)!r}, now {new.get(key)!r}"
     labels = [k for k in new if k not in SETUP_KEYS and k != "tasks"]
     for label in labels:
+        if label.endswith(" files") and old.get(label) != new[label]:
+            return f"the files for {label[:-6]!r} changed (hash {old.get(label)!r}, now {new[label]!r})"
         if label in old and old[label] != new[label]:
             return f"the {label!r} command was {old[label]!r}, now {new[label]!r}"
     return ""
@@ -183,6 +185,16 @@ def main() -> int:
     ap.add_argument("--before-cmd", help="the whole command for the current setup, instead of --before")
     ap.add_argument("--after-cmd", help="the whole command for the changed setup, instead of --after")
     ap.add_argument("--labels", help="names for the two setups, e.g. sonnet,haiku")
+    files = ap.add_argument_group("instruction and config files (#79)")
+    files.add_argument("--files", metavar="PATHS",
+                       help="comma-separated paths under test, e.g. CLAUDE.md,.claude or AGENTS.md")
+    files.add_argument("--before-files", metavar="REF|DIR", help="where the current setup's files come from")
+    files.add_argument("--after-files", metavar="REF|DIR", help="where the changed setup's files come from")
+    files.add_argument("--files-from", type=Path, metavar="REPO",
+                       help="the git repository holding those refs (default: the repo under test)")
+    files.add_argument("--files-policy", choices=("replace", "merge"), default="replace",
+                       help="replace (default): remove each task's own copies of the paths first, so the "
+                            "sides differ only in the files under test; merge: keep files a side doesn't provide")
     ap.add_argument("--limit", type=int, default=0,
                     help="use only the first N tasks (0 for all); not random, see --sample")
     ap.add_argument("--sample", type=int, default=0, metavar="N",
@@ -225,14 +237,30 @@ def main() -> int:
     if cfg.plan and not 0 < cfg.min_effect < 100:
         ap.error("--min-effect is in points, between 0 and 100")
     pack = packs.resolve_cli(ap, cfg)
+    overlays = {}
+    if cfg.files or cfg.before_files or cfg.after_files:
+        if not (cfg.files and cfg.before_files and cfg.after_files):
+            ap.error("--files, --before-files and --after-files go together")
+        from .overlay import OverlayError, clean_paths, resolve
+        try:
+            paths = clean_paths(cfg.files)
+            source = (cfg.files_from or cfg.repo).expanduser()
+            overlays = {"before": resolve(cfg.before_files, paths, source, cfg.files_policy),
+                        "after": resolve(cfg.after_files, paths, source, cfg.files_policy)}
+        except OverlayError as exc:
+            ap.error(str(exc))
+        except subprocess.CalledProcessError as exc:
+            ap.error(f"could not read the files from git: {exc}")
 
     import os
     colour = not cfg.no_color and sys.stderr.isatty() and not os.environ.get("NO_COLOR")
     b, d, x = (BOLD, DIM, RESET) if colour else ("", "", "")
 
     before_cmd, after_cmd = arm_commands(cfg)
-    if before_cmd == after_cmd:
-        say("the two setups are identical; pass different --before and --after")
+    same_files = not overlays or overlays["before"].hash == overlays["after"].hash
+    if before_cmd == after_cmd and same_files:
+        say("the two setups are identical; pass different --before and --after"
+            + (", or --before-files and --after-files that differ" if overlays else ""))
         return 2
     if cfg.labels:
         parts = [clean(p) for p in cfg.labels.split(",")]
@@ -240,6 +268,10 @@ def main() -> int:
             say("--labels takes two names, e.g. --labels sonnet,haiku")
             return 2
         a, z = parts
+    elif overlays and before_cmd == after_cmd:
+        # Only the files differ: name each side after where its files came from.
+        a = clean(Path(cfg.before_files).name if Path(cfg.before_files).is_dir() else cfg.before_files)
+        z = clean(Path(cfg.after_files).name if Path(cfg.after_files).is_dir() else cfg.after_files)
     else:
         a, z = label_for(cfg.before, "before"), label_for(cfg.after, "after")
     if a == z:
@@ -279,6 +311,9 @@ def main() -> int:
     out = cfg.out_dir or home / "ab" / task_set / f"{a}-vs-{z}"
     setup = {a: before_cmd, z: after_cmd, "tasks": str(tasks_path), "task_set": set_hash,
              "commit_tests": cfg.commit_tests, "sandbox": cfg.sandbox}
+    if overlays:
+        setup[f"{a} files"] = overlays["before"].hash
+        setup[f"{z} files"] = overlays["after"].hash
     stale = out / "plan" if cfg.plan else out
     if cfg.fresh and stale.exists():
         import shutil
@@ -291,6 +326,11 @@ def main() -> int:
         return 2
     out.mkdir(parents=True, exist_ok=True)
     (out / "setups.json").write_text(json.dumps(setup, indent=2))
+    overlay_dirs = {}
+    for label, side in ((a, "before"), (z, "after")):
+        if overlays:
+            overlay_dirs[label] = out / "overlays" / label
+            overlays[side].write(overlay_dirs[label])
     available = len(tasks)
     repeats = cfg.repeats
     if cfg.plan:
@@ -312,7 +352,13 @@ def main() -> int:
     else:
         say(f"\n{b}Same {len(tasks)} tasks, two setups{x}")
     say(f"  {a:<{width}}{d}{before_cmd}{x}")
-    say(f"  {z:<{width}}{d}{after_cmd}{x}\n")
+    say(f"  {z:<{width}}{d}{after_cmd}{x}" + ("" if overlays else "\n"))
+    if overlays:
+        for label, side in ((a, "before"), (z, "after")):
+            o = overlays[side]
+            say(f"  {label:<{width}}{d}{', '.join(o.paths)} from {o.source}: "
+                f"{len(o.files)} file(s), hash {o.hash}{x}")
+        say("")
 
     common = ["--repeats", str(repeats), "--timeout", str(cfg.timeout),
               "--agent-timeout", str(cfg.agent_timeout), "--sandbox", cfg.sandbox, "--resume"]
@@ -336,7 +382,8 @@ def main() -> int:
             with log.open("a") as handle:
                 code = subprocess.run(
                     [*py, "run", str(cfg.repo), "--tasks", str(single), "--out", str(results[label]),
-                     "--models", label, "--agent-cmd", commands[label], *common],
+                     "--models", label, "--agent-cmd", commands[label], *common,
+                     *(["--overlay", str(overlay_dirs[label])] if label in overlay_dirs else [])],
                     stdin=subprocess.DEVNULL, stdout=handle, stderr=handle).returncode
             if code:
                 say(f"\n{label} could not run; the end of {log}:")

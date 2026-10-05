@@ -94,6 +94,7 @@ class Attempt:
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float | None = None
+    overlay: str = ""  # hash of the instruction/config files laid over the workspace (#79)
     cost_source: str = ""  # "agent": the agent's own report; "groundhog": tokens priced by Groundhog
     cache_read_tokens: int = 0  # part of input_tokens served from the prompt cache
     nudges: int = 0
@@ -154,7 +155,7 @@ class Workspace:
     """A checkout the model is allowed to edit, with the tests write-protected."""
 
     def __init__(self, repo: Path, task: dict, venv: Path | None, test_cmd: str, timeout: int,
-                 isolated: bool = False, commit_tests: bool = False):
+                 isolated: bool = False, commit_tests: bool = False, overlay=None):
         self.repo = repo
         self.isolated = isolated
         self.task = task
@@ -180,6 +181,13 @@ class Workspace:
             with WORKTREE_LOCK:
                 git(repo, "worktree", "add", "--detach", "--quiet", str(self.tree), task["parent"])
             git(self.tree, "checkout", task["sha"], "--", *task["test_files"])
+        # The instruction/config files under test (#79): Groundhog's setup, like the tests.
+        self.overlay = overlay
+        if overlay is not None:
+            clash = [rel for rel in self.test_files if overlay.covers(rel)]
+            if clash:
+                raise ValueError(f"--files overlaps the task's tests: {', '.join(clash)}")
+            overlay.apply(self.tree)
         if commit_tests:
             self._commit_tests()
         self.env = {"PYTHONPATH": ":".join(str(r) for r in source_roots(self.tree))}
@@ -230,6 +238,9 @@ class Workspace:
         is unchanged.
         """
         git(self.tree, "add", "--", *self.task["test_files"])
+        if self.overlay is not None:
+            # -A records the removal of a parent's own CLAUDE.md as well as additions.
+            git(self.tree, "add", "-A", "--", *self.overlay.paths, check=False)
         git(self.tree, "-c", "user.name=groundhog", "-c", "user.email=groundhog@localhost",
             "-c", "commit.gpgsign=false",
             "commit", "--quiet", "--no-verify", "-m", "Add failing tests")
@@ -400,6 +411,8 @@ def changed_files(ws: "Workspace") -> list[str]:
         rel = rel.strip()
         if not rel or rel in ws.test_files or rel in files or is_build_noise(rel):
             continue
+        if ws.overlay is not None and ws.overlay.covers(rel):
+            continue  # laid down by Groundhog (#79), not the agent
         files.append(rel)
     return files
 
@@ -436,6 +449,9 @@ def save_patch(ws: "Workspace", record: Attempt, out_dir: Path) -> None:
             ":(exclude)**/__pycache__/**", ":(exclude)*.pyc",
             ":(exclude).pytest_cache/**", ":(exclude)**/*.egg-info/**",
             *[f":(exclude){rel}" for rel in ws.test_files],
+            # Config files under test (#79) were laid down by Groundhog, not the agent.
+            *[f":(exclude){p}" for p in (ws.overlay.paths if ws.overlay is not None else [])],
+            *[f":(exclude){p}/**" for p in (ws.overlay.paths if ws.overlay is not None else [])],
         ]
         # Against the parent commit, not HEAD: an agent that committed its
         # work would otherwise leave an empty diff and look idle.
@@ -500,9 +516,11 @@ def attempt(repo: Path, task: dict, model: str, cfg: argparse.Namespace, run_ind
     started = time.monotonic()
     solved = False
     # An external agent has a shell, and a worktree would show it the fix.
+    overlay = getattr(cfg, "overlay_files", None)
     ws = Workspace(repo, task, cfg.venv, cfg.test_cmd, cfg.timeout,
                    isolated=bool(getattr(cfg, "agent_cmd", None)),
-                   commit_tests=bool(getattr(cfg, "commit_tests", True)))
+                   commit_tests=bool(getattr(cfg, "commit_tests", True)), overlay=overlay)
+    record.overlay = overlay.hash if overlay is not None else ""
     record.tests_committed = bool(getattr(cfg, "commit_tests", True))
 
     if getattr(cfg, "agent_cmd", None):
@@ -751,6 +769,8 @@ def main() -> int:
     delivery.add_argument("--uncommitted-tests", dest="commit_tests", action="store_false",
                           help="leave the task's tests as uncommitted changes, as before 0.3; "
                                "use it to reproduce earlier results")
+    ap.add_argument("--overlay", type=Path, metavar="DIR",
+                    help="lay these instruction/config files over each workspace (written by ab --files)")
     ap.add_argument("--no-patches", action="store_true", help="do not save each attempt's diff")
     ap.add_argument("--resume", action="store_true",
                     help="append to --out, skipping attempts already recorded there")
@@ -780,6 +800,13 @@ def main() -> int:
 
     from .packs import resolve_cli
     resolve_cli(ap, cfg)
+    cfg.overlay_files = None
+    if cfg.overlay:
+        from .overlay import Overlay, OverlayError
+        try:
+            cfg.overlay_files = Overlay.load(cfg.overlay)
+        except (OSError, ValueError, KeyError) as exc:
+            ap.error(f"--overlay {cfg.overlay}: {exc}")
 
     if cfg.agent:
         try:
