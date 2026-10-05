@@ -1,0 +1,29 @@
+{
+  "name": "werkzeug-pack",
+  "version": "0.1.0",
+  "description": "25 validated tasks from pallets/werkzeug (5 hard, 20 medium), commits 2024-10 to 2026-09",
+  "groundhog_compat": ">=0.3",
+  "task_count": 25,
+  "languages": [
+    "python"
+  ],
+  "source_repos": [
+    {
+      "url": "https://github.com/pallets/werkzeug",
+      "from": "3720e3e84d7de619356e0b5fddb8b342d81d975d",
+      "to": "0e1701828a0f9209c968fca2f3ff428c99f97611",
+      "head": "671537e0e5c7dcec4ac61ffc755dbd8936cefcfb"
+    }
+  ],
+  "validation": {
+    "recorded": true,
+    "f2p_f2f": true,
+    "stability_runs": 2,
+    "strict_scoring": true,
+    "mined_at": "2026-10-05",
+    "groundhog_version": "0.3.0",
+    "p2p_scope": "file",
+    "task_set_hash": "74d5edf53c3c0f8e"
+  },
+  "sha256_tasks": "562a2766b34d69d4b7d1264935f0e73b258e469097170fae537438dc8aa7406f"
+}

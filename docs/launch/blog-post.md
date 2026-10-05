@@ -9,8 +9,8 @@ tags: ['machine learning', 'evaluation', 'coding-agents', 'llm']
 <!-- DRAFT. Numbers from study/casestudy/README.md and
      study/casestudy/committed/README.md. Before publishing:
      - pubDate
-     - groundhog-eval 0.3.0 and warren-pack on PyPI
-     - scalingthoughts/groundhog, warren and warren-index public
+     - groundhog-eval on PyPI
+     - scalingthoughts/groundhog public
      - the study link at the end resolves (Pages is off since the move
        to the scalingthoughts org) -->
 
@@ -117,10 +117,10 @@ The first time, that turns your history into tasks, which takes a while: every c
 
 The change can be anything your agent command takes: the model, flags, allowed tools, an MCP config, extra instructions (for Claude Code, `--append-system-prompt-file` with a file kept outside the repo), or a different agent entirely. Because both runs use exactly the same tasks, Groundhog only has to look at the tasks where the two setups disagree, which is why 30 to 50 tasks are enough to catch a big regression. Add `--fail-on-regression` and the same command gates CI.
 
-To try it before mining anything, use a task pack. The 117 medium and hard tasks from this study's follow-up, across all seven repositories, are published as packs, each with the record of how its tasks were validated:
+To try it before mining anything, use a task pack. The 117 medium and hard tasks from this study's follow-up, across all seven repositories, ship with Groundhog as packs, each with the record of how its tasks were validated:
 
 ```bash
-warren install attrs-pack
+groundhog packs
 groundhog ab --pack attrs-pack --agent claude-code \
     --before "--model claude-sonnet-5" --after "--model claude-haiku-4-5"
 ```
@@ -155,11 +155,10 @@ The repository comes from the pack, and Groundhog checks the task file against t
 
 ```bash
 uvx groundhog-eval demo                                   # ten seconds, no key, no network
-warren install click-pack                                 # 44 ready tasks, no mining
-groundhog bench --pack click-pack --agent claude-code     # the agent you actually use
+groundhog bench --pack click-pack --agent claude-code     # 44 ready tasks, the agent you use
 groundhog bench <your repo> --models ollama:qwen3:8b      # your own code, $0 on a laptop
 ```
 
-Code, both case study runs, the study, every patch, and every pre-registration: [github.com/scalingthoughts/groundhog](https://github.com/scalingthoughts/groundhog), and the packs at [github.com/scalingthoughts/warren](https://github.com/scalingthoughts/warren). The study report is at [scalingthoughts.com/groundhog/study.html](https://scalingthoughts.com/groundhog/study.html).
+Code, both case study runs, the study, every patch, and every pre-registration: [github.com/scalingthoughts/groundhog](https://github.com/scalingthoughts/groundhog). The study report is at [scalingthoughts.com/groundhog/study.html](https://scalingthoughts.com/groundhog/study.html).
 
 If you're about to change your agent setup, a model, a prompt, a tool, I'd like to hear whether this answers "did that help?" on your code. Issues are open.

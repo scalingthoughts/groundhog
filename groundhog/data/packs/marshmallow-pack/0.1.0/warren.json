@@ -1,0 +1,29 @@
+{
+  "name": "marshmallow-pack",
+  "version": "0.1.0",
+  "description": "14 validated tasks from marshmallow-code/marshmallow (5 hard, 9 medium), commits 2024-12 to 2026-04",
+  "groundhog_compat": ">=0.3",
+  "task_count": 14,
+  "languages": [
+    "python"
+  ],
+  "source_repos": [
+    {
+      "url": "https://github.com/marshmallow-code/marshmallow",
+      "from": "0c901108945573c825e33960707426c80e19290e",
+      "to": "256f0aabbc18232219e33854999372cfe1643f52",
+      "head": "7f0792bd7a06f72e393ec866ac1e89e1502ccfe1"
+    }
+  ],
+  "validation": {
+    "recorded": true,
+    "f2p_f2f": true,
+    "stability_runs": 2,
+    "strict_scoring": true,
+    "mined_at": "2026-10-05",
+    "groundhog_version": "0.3.0",
+    "p2p_scope": "file",
+    "task_set_hash": "a1f21e65daa24d02"
+  },
+  "sha256_tasks": "c28d53e851270091c13329b299b4977e987d709e1ad721350aa7e758c472c5fa"
+}

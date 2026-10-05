@@ -1,0 +1,29 @@
+{
+  "name": "httpx-pack",
+  "version": "0.1.0",
+  "description": "9 validated tasks from encode/httpx (3 hard, 6 medium), commits 2023-12 to 2024-11",
+  "groundhog_compat": ">=0.3",
+  "task_count": 9,
+  "languages": [
+    "python"
+  ],
+  "source_repos": [
+    {
+      "url": "https://github.com/encode/httpx",
+      "from": "f8981f3d124f9b8db9073fd5c8afa11acb55a738",
+      "to": "1805ee0d22f96e2b29f0500dd3076e10020004bf",
+      "head": "b5addb64f0161ff6bfe94c124ef76f6a1fba5254"
+    }
+  ],
+  "validation": {
+    "recorded": true,
+    "f2p_f2f": true,
+    "stability_runs": 2,
+    "strict_scoring": true,
+    "mined_at": "2026-10-05",
+    "groundhog_version": "0.3.0",
+    "p2p_scope": "file",
+    "task_set_hash": "1689e9e4065b2b15"
+  },
+  "sha256_tasks": "358aaf9593f79051e56584325374b8529214d2603767b78f0be85970508ec03a"
+}

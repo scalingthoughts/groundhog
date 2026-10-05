@@ -1,0 +1,29 @@
+{
+  "name": "jinja-pack",
+  "version": "0.1.0",
+  "description": "4 validated tasks from pallets/jinja (1 hard, 3 medium), commits 2024-05 to 2024-12",
+  "groundhog_compat": ">=0.3",
+  "task_count": 4,
+  "languages": [
+    "python"
+  ],
+  "source_repos": [
+    {
+      "url": "https://github.com/pallets/jinja",
+      "from": "1655128cfc0e8b598d5b3f361a3983f82098276b",
+      "to": "ee832194cd9f55f75e5a51359b709d535efe957f",
+      "head": "5ef70112a1ff19c05324ff889dd30405b1002044"
+    }
+  ],
+  "validation": {
+    "recorded": true,
+    "f2p_f2f": true,
+    "stability_runs": 2,
+    "strict_scoring": true,
+    "mined_at": "2026-10-05",
+    "groundhog_version": "0.3.0",
+    "p2p_scope": "file",
+    "task_set_hash": "9059e0cde7530375"
+  },
+  "sha256_tasks": "b42a261ad6c5955be7e3c76ea425350d956979dbee0d9e6e1742178a4149b7b6"
+}

@@ -83,25 +83,24 @@ To run the latest commit instead of the release, install from GitHub:
 ```bash
 uvx --from git+https://github.com/scalingthoughts/groundhog groundhog demo
 uv tool install git+https://github.com/scalingthoughts/groundhog     # groundhog
-uv tool install git+https://github.com/scalingthoughts/warren        # warren, for task packs
 ```
 
 ## Try it on a real repo, no mining
 
-Seven ready-made task packs (117 validated tasks from attrs, click, httpx,
-jinja, marshmallow, rich and werkzeug) skip the slow part, turning history
-into tasks:
+Seven task packs ship with Groundhog: 117 validated tasks from attrs, click,
+httpx, jinja, marshmallow, rich and werkzeug. They skip the slow part,
+turning history into tasks:
 
 ```bash
-uv tool install groundhog-eval && uv tool install warren-pack
-warren install attrs-pack                          # 15 tasks, hash-checked
+uv tool install groundhog-eval
+groundhog packs                                    # what's bundled
 groundhog ab --pack attrs-pack --agent claude-code \
     --before "--model claude-sonnet-5" --after "--model claude-haiku-4-5"
 ```
 
-The repository comes from the pack. Each pack carries the record of how its
-tasks were validated; `warren list` shows the rest. When you want your own
-code instead, point the same command at your repo, as below.
+The repository comes from the pack, and each pack carries the record of how
+its tasks were validated. When you want your own code instead, point the same
+command at your repo, as below.
 
 ## Check a change to your agent
 
@@ -309,18 +308,15 @@ FAIL_TO_PASS and PASS_TO_PASS, the same shape SWE-bench uses, and
 Validation runs every candidate's tests several times, so mining a repo
 takes a while. `validate` writes a record next to its output
 (`tasks.manifest.json`: Groundhog version, repo, HEAD, stability runs,
-PASS_TO_PASS scope, date, task-set hash), and
-[warren](https://github.com/scalingthoughts/warren) packages the tasks and
-that record as a versioned, hash-checked pack:
-
-```bash
-warren install attrs-pack
-groundhog run --pack attrs-pack --agent claude-code     # the repo comes from the pack
-```
+PASS_TO_PASS scope, date, task-set hash). A task pack is a task file plus a
+manifest built from that record. Seven ship with Groundhog (`groundhog
+packs`); [warren](https://github.com/scalingthoughts/warren) builds and
+shares more, for example from a team's private repositories, and installs
+them under `~/.warren`, where Groundhog finds them too.
 
 `run`, `ab` and `bench` all take `--pack`; `--pack NAME@VERSION` pins a
-version. Groundhog checks the task file against the pack's hash again before
-running.
+version, and an installed pack wins over a bundled one of the same version.
+Groundhog checks the task file against the pack's hash before running.
 
 ## One run is also a leaderboard
 

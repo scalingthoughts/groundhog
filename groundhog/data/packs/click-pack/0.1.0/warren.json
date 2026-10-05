@@ -1,0 +1,29 @@
+{
+  "name": "click-pack",
+  "version": "0.1.0",
+  "description": "44 validated tasks from pallets/click (7 hard, 37 medium), commits 2024-11 to 2026-09",
+  "groundhog_compat": ">=0.3",
+  "task_count": 44,
+  "languages": [
+    "python"
+  ],
+  "source_repos": [
+    {
+      "url": "https://github.com/pallets/click",
+      "from": "948d7a707a0abda8ce0a1b39ba87390f11ffcd5e",
+      "to": "b90faad1788bc030bb3320938f07c9189f42d7d0",
+      "head": "06b2a678741131fd577ce170e23e5ca0aeba0309"
+    }
+  ],
+  "validation": {
+    "recorded": true,
+    "f2p_f2f": true,
+    "stability_runs": 2,
+    "strict_scoring": true,
+    "mined_at": "2026-10-05",
+    "groundhog_version": "0.3.0",
+    "p2p_scope": "file",
+    "task_set_hash": "a89450cf139d17ae"
+  },
+  "sha256_tasks": "e346d732b5851338ff60bea0e2901db36bca04d0a3bfec0073e99f68c62c9732"
+}

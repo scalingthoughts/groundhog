@@ -1,0 +1,29 @@
+{
+  "name": "attrs-pack",
+  "version": "0.1.0",
+  "description": "15 validated tasks from python-attrs/attrs (7 hard, 8 medium), commits 2023-09 to 2026-08",
+  "groundhog_compat": ">=0.3",
+  "task_count": 15,
+  "languages": [
+    "python"
+  ],
+  "source_repos": [
+    {
+      "url": "https://github.com/python-attrs/attrs",
+      "from": "c2824ac30f315bfbc7398960c6831d68ecc9edb4",
+      "to": "4b5b295bb815bf845fa3570bf63781a88212db40",
+      "head": "8f767776326faaed11e6c2974798787f6e19b343"
+    }
+  ],
+  "validation": {
+    "recorded": true,
+    "f2p_f2f": true,
+    "stability_runs": 2,
+    "strict_scoring": true,
+    "mined_at": "2026-10-05",
+    "groundhog_version": "0.3.0",
+    "p2p_scope": "file",
+    "task_set_hash": "69337f51da28e2a0"
+  },
+  "sha256_tasks": "413ab9318ac21e9895f6bc9ee5cfe03a6f59fb696e36532826c59b8303415d8c"
+}

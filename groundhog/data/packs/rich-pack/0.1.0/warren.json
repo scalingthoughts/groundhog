@@ -1,0 +1,29 @@
+{
+  "name": "rich-pack",
+  "version": "0.1.0",
+  "description": "6 validated tasks from Textualize/rich (2 hard, 4 medium), commits 2023-11 to 2026-04",
+  "groundhog_compat": ">=0.3",
+  "task_count": 6,
+  "languages": [
+    "python"
+  ],
+  "source_repos": [
+    {
+      "url": "https://github.com/Textualize/rich",
+      "from": "59b1aca63bf9ec69ada93af960d8b2a7bd920477",
+      "to": "b17c6169a4188d4a0ecb0153072a0061e62b8ec7",
+      "head": "9d8f9a372cc5916fd4781fec207ced7ddac2f08f"
+    }
+  ],
+  "validation": {
+    "recorded": true,
+    "f2p_f2f": true,
+    "stability_runs": 2,
+    "strict_scoring": true,
+    "mined_at": "2026-10-05",
+    "groundhog_version": "0.3.0",
+    "p2p_scope": "file",
+    "task_set_hash": "8df30877d47484be"
+  },
+  "sha256_tasks": "bbe6c87f80cb74efae32d36e63084e2f98aaebabaaa5410dfcd98dd87208a7b2"
+}

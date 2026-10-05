@@ -1,8 +1,10 @@
-"""Task packs installed by warren (https://github.com/scalingthoughts/warren).
+"""Task packs: validated task sets that skip mining.
 
-`warren install <name>` puts a validated task set under
-$WARREN_HOME/packs/<name>/<version>/ (default ~/.warren). This module only
-reads that layout, so Groundhog needs no dependency on warren itself.
+Seven packs ship inside Groundhog (groundhog/data/packs). warren
+(https://github.com/scalingthoughts/warren) installs more under
+$WARREN_HOME/packs/<name>/<version>/ (default ~/.warren). Both use the same
+layout, a warren.json manifest beside tasks.jsonl, and Groundhog only reads
+it, so it needs no dependency on warren.
 """
 from __future__ import annotations
 
@@ -14,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
+BUNDLED = Path(__file__).parent / "data" / "packs"
 
 
 class PackError(Exception):
@@ -26,6 +29,7 @@ class Pack:
     version: str
     tasks: Path
     manifest: dict
+    bundled: bool = False
 
     @property
     def repo_url(self) -> str:
@@ -45,30 +49,71 @@ def _version_key(v: str) -> tuple:
     return (int(major), int(minor), int(patch), pre_key)
 
 
+def roots(home: Path | None = None) -> list[Path]:
+    """Where packs live, in order of preference: installed by warren, then bundled."""
+    return [(home or warren_home()) / "packs", BUNDLED]
+
+
+def available(home: Path | None = None) -> dict[tuple[str, str], Path]:
+    """(name, version) -> directory, for every pack found; installed wins over bundled."""
+    found: dict[tuple[str, str], Path] = {}
+    for root in reversed(roots(home)):
+        if not root.is_dir():
+            continue
+        for where in root.glob("*/*"):
+            if (where / "tasks.jsonl").is_file() and (where / "warren.json").is_file():
+                found[(where.parent.name, where.name)] = where
+    return found
+
+
 def locate(spec: str, home: Path | None = None) -> Pack:
-    """Find an installed pack by "name" (newest version) or "name@version"."""
+    """Find a pack by "name" (newest version) or "name@version"."""
     name, _, version = spec.partition("@")
-    root = (home or warren_home()) / "packs" / name
+    found = available(home)
+    versions = [v for (n, v) in found if n == name]
     hint = f"install it with: warren install {name}" + (f" --version {version}" if version else "")
-    if not root.is_dir():
-        raise PackError(f"no pack named {name!r} is installed; {hint}")
+    if not versions:
+        bundled = ", ".join(sorted({n for (n, _) in found})) or "none"
+        raise PackError(f"no pack named {name!r}; available: {bundled}. Or {hint}")
     if not version:
-        versions = [d.name for d in root.iterdir() if (d / "tasks.jsonl").is_file()]
-        if not versions:
-            raise PackError(f"pack {name!r} has no installed versions; {hint}")
         version = max(versions, key=_version_key)
-    where = root / version
-    tasks, manifest_path = where / "tasks.jsonl", where / "warren.json"
-    if not tasks.is_file() or not manifest_path.is_file():
-        raise PackError(f"{name} {version} is not installed; {hint}")
-    manifest = json.loads(manifest_path.read_text())
+    if (name, version) not in found:
+        raise PackError(f"{name} {version} is not available (have {', '.join(sorted(versions))}); {hint}")
+    where = found[(name, version)]
+    tasks = where / "tasks.jsonl"
+    manifest = json.loads((where / "warren.json").read_text())
     # warren verified it on install; check again in case the file changed since.
     digest = hashlib.sha256(tasks.read_bytes()).hexdigest()
     if digest != manifest.get("sha256_tasks"):
         raise PackError(f"{tasks} no longer matches its manifest's sha256; reinstall with: warren install {name}")
     if not manifest.get("source_repos"):
         raise PackError(f"{name} {version} names no source repository")
-    return Pack(name, version, tasks, manifest)
+    return Pack(name, version, tasks, manifest, bundled=where.is_relative_to(BUNDLED))
+
+
+def describe(home: Path | None = None) -> list[tuple[str, str, str, str, str]]:
+    """Rows for `groundhog packs`: name, version, tasks, where, description."""
+    rows = []
+    for (name, version), where in sorted(available(home).items()):
+        m = json.loads((where / "warren.json").read_text())
+        rows.append((name, version, str(m.get("task_count", "?")),
+                     "bundled" if where.is_relative_to(BUNDLED) else "installed", m.get("description", "")))
+    return rows
+
+
+def main() -> int:
+    """groundhog packs: list the task packs this machine can run."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="groundhog packs", description=main.__doc__)
+    ap.parse_args()
+    rows = describe()
+    head = ("NAME", "VERSION", "TASKS", "WHERE")
+    widths = [max(len(r[i]) for r in [head, *rows]) for i in range(4)]
+    print("  ".join(h.ljust(w) for h, w in zip(head, widths)) + "  DESCRIPTION")
+    for r in rows:
+        print("  ".join(c.ljust(w) for c, w in zip(r, widths)) + "  " + r[4])
+    print("\nrun one:  groundhog ab --pack <name> --agent claude-code --before ... --after ...")
+    return 0
 
 
 def add_argument(ap) -> None:

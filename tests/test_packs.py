@@ -125,3 +125,27 @@ def test_ab_pack_uses_the_packs_tasks(tmp_path):
     assert "building them from its history" not in out.stderr, out.stderr
     setups = json.loads((tmp_path / ".groundhog" / "r" / "ab" / "pack-p-0.1.0" / "before-vs-after" / "setups.json").read_text())
     assert setups["tasks"] == str(where / "tasks.jsonl")
+
+
+SEEDS = ("attrs-pack", "click-pack", "httpx-pack", "jinja-pack", "marshmallow-pack", "rich-pack", "werkzeug-pack")
+
+
+@pytest.mark.parametrize("name", SEEDS)
+def test_bundled_packs_need_no_install_and_verify(tmp_path, name):
+    pack = packs.locate(name, tmp_path)  # an empty WARREN_HOME
+    assert pack.bundled and pack.version == "0.1.0"
+    v = pack.manifest["validation"]
+    assert v["recorded"] and v["stability_runs"] == 2 and v["groundhog_version"] == "0.3.0"
+    assert pack.repo_url.startswith("https://github.com/")
+
+
+def test_an_installed_pack_wins_over_the_bundled_one(tmp_path):
+    install(tmp_path, "attrs-pack", "0.1.0", url="https://example.com/fork")
+    pack = packs.locate("attrs-pack", tmp_path)
+    assert not pack.bundled and pack.repo_url == "https://example.com/fork"
+
+
+def test_groundhog_packs_lists_bundled_and_installed(tmp_path):
+    install(tmp_path, "mine", "1.0.0")
+    rows = {(r[0], r[3]) for r in packs.describe(tmp_path)}
+    assert ("attrs-pack", "bundled") in rows and ("mine", "installed") in rows

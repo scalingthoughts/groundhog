@@ -17,6 +17,7 @@ USAGE = """groundhog -- replay your git history as a regression test for coding 
   groundhog report            print the table; --markdown / --json / --site for other forms
   groundhog badge             write a shields.io badge JSON from a results file
   groundhog show     <task>   one task: its tests, every attempt, every patch
+  groundhog packs             list the ready-made task packs (use one with --pack)
   groundhog doctor            check git, python, uv, ollama, keys and agent binaries
   groundhog compare  <a> <b>  paired comparison of two runs, for CI and ablations
   groundhog export   <repo>   write validated tasks in SWE-bench instance format
@@ -55,6 +56,8 @@ def main() -> int:
         from .badge import main as run_it
     elif command == "show":
         from .show import main as run_it
+    elif command == "packs":
+        from .packs import main as run_it
     elif command == "doctor":
         from .doctor import main as run_it
     elif command == "demo":
