@@ -198,3 +198,24 @@ A single repo rarely has hundreds of tasks: the seven seed repos validated betwe
 - `signflip_check.py`: the exact sign-flip test on 22 cells; writes `signflip.json`.
 
 Reproduce with `python study/power/power.py && python study/power/signflip_check.py` (about 1.5 minutes on 8 cores).
+
+## Addendum: the shipped #72 verdict, checked against this model
+
+`b1663af` replaced majority vote with `stats.paired_effect`, which runs the exact sign-flip test, puts a Newcombe interval (1 attempt) or a task bootstrap (repeats) around the difference, and calls a result clear only when the test and the interval agree. `validate_shipped.py` runs it on the same model (600 simulated A/B runs per cell, sigma as listed):
+
+| before | tasks × repeats | sigma | true drop | clear verdict | borderline | 95% interval covers truth |
+|---|---|---|---|---|---|---|
+| 80% | 36 × 1 | 3 | 0 | 0.8% | 3.7% | 95.5% |
+| 80% | 36 × 1 | 3 | 10 | 15.5% | 15.0% | 92.3% |
+| 80% | 36 × 5 | 3 | 0 | 3.5% | 4.7% | 91.8% |
+| 80% | 36 × 5 | 3 | 10 | 76.8% | 8.5% | 92.3% |
+| 95% | 36 × 5 | 3 | 0 | 1.3% | 3.5% | 95.2% |
+| 95% | 36 × 5 | 3 | 10 | 88.5% | 7.0% | 90.8% |
+| 80% | 20 × 3 | 1.5 | 0 | 2.0% | 2.8% | 95.2% |
+| 80% | 20 × 3 | 1.5 | 10 | 20.5% | 15.0% | 92.8% |
+| 50% | 20 × 5 | 1.5 | 0 | 2.8% | 1.2% | 96.0% |
+| 50% | 20 × 5 | 1.5 | 10 | 28.2% | 10.3% | 91.5% |
+| 95% | 100 × 3 | 1.5 | 0 | 2.3% | 1.5% | 96.2% |
+| 95% | 100 × 3 | 1.5 | 10 | 99.7% | 0.0% | 95.8% |
+
+False "clear" verdicts stay at or below 3.5%, and power matches the sign-flip test above (for example 77% and 89% for a 10-point drop at 36 × 5). The intervals run a little narrow on small task sets, covering 91-93% instead of 95%; the percentile bootstrap is known to do this at n ≤ 36. A BCa or studentized bootstrap would fix it, and the requirement that the test agree with the interval already keeps the clear-verdict error rate under 5%.
