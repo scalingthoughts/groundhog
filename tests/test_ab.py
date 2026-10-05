@@ -94,7 +94,7 @@ def test_end_to_end_on_the_demo_repo(tmp_path):
     work.mkdir()
     done = subprocess.run(
         [sys.executable, "-m", "groundhog", "ab", str(repo), "--before-cmd", "true", "--after-cmd", honest,
-         "--labels", "idle,honest", "--since", "10 years ago", "--commit-tests", "--no-color"],
+         "--labels", "idle,honest", "--since", "10 years ago", "--no-color"],
         cwd=work, env=env, capture_output=True, text=True, timeout=900)
     assert done.returncode == 0, done.stderr[-3000:]
     out = work / ".groundhog" / "demolib" / "ab" / "idle-vs-honest"

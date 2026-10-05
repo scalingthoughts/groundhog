@@ -1,6 +1,6 @@
 [project]
 name = "groundhog-eval"
-version = "0.2.0"
+version = "0.3.0"
 description = "Replay your git history as a regression test for coding agents"
 authors = [{ name = "Abhinav Shankaranarayanan Venkataraman" }]
 keywords = ["benchmark", "llm", "evaluation", "coding-agents", "swe-bench", "agent-evaluation"]

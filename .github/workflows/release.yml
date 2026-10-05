@@ -3,7 +3,7 @@
 # add GitHub publisher (owner scalingthoughts, repo groundhog, workflow
 # release.yml, environment pypi). Then:
 #
-#   git tag v0.2.0 && git push --tags
+#   git tag v0.3.0 && git push --tags
 name: release
 
 on:

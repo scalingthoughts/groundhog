@@ -110,6 +110,8 @@ def main() -> int:
                     help="do not detect or build an environment (with --test-cmd)")
     ap.add_argument("--out-dir", type=Path, help="default .groundhog/<repo name>/")
     ap.add_argument("--fresh", action="store_true", help="mine and validate again, discard results")
+    ap.add_argument("--uncommitted-tests", action="store_true",
+                    help="leave the task's tests uncommitted, as before 0.3 (#59)")
     ap.add_argument("--no-color", action="store_true")
     cfg = ap.parse_args()
 
@@ -162,6 +164,8 @@ def main() -> int:
         run_cmd += ["--sandbox", cfg.sandbox]
     if cfg.max_spend is not None:
         run_cmd += ["--max-spend", str(cfg.max_spend)]
+    if cfg.uncommitted_tests:
+        run_cmd.append("--uncommitted-tests")
     run_cmd += env_flags(cfg)
     if results.exists() and count(results):
         run_cmd.append("--resume")

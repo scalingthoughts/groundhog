@@ -113,3 +113,29 @@ def test_cli_prints_behaviour_and_writes_it_to_json(tmp_path):
     assert payload["behaviour"]["current"]["broke_tests"] == 0.5
     assert payload["lost"] == [{"task": "Fix t1", "why": "target passed, broke 1 other test(s)"}]
     assert payload["won"] == [{"task": "Fix t2", "why": "target tests still fail"}]
+
+
+def _compare(tmp_path, before, after):
+    pa, pb = tmp_path / "a.jsonl", tmp_path / "b.jsonl"
+    pa.write_text("".join(json.dumps(r) + "\n" for r in before))
+    pb.write_text("".join(json.dumps(r) + "\n" for r in after))
+    root = Path(__file__).resolve().parents[1]
+    return subprocess.run([sys.executable, "-m", "groundhog", "compare", str(pa), str(pb), "--no-color"],
+                          capture_output=True, text=True, cwd=root)
+
+
+def test_cli_warns_when_test_delivery_differs(tmp_path):
+    # Results from before #59 carry no tests_committed field: they were uncommitted.
+    before = [attempt("t1", True), attempt("t2", False)]
+    after = [{**attempt("t1", True), "tests_committed": True},
+             {**attempt("t2", True), "tests_committed": True}]
+    out = _compare(tmp_path, before, after)
+    assert out.returncode == 0, out.stderr
+    assert "delivered the task's tests differently (uncommitted vs committed)" in out.stdout
+
+
+def test_cli_quiet_when_test_delivery_matches(tmp_path):
+    rows = [{**attempt("t1", True), "tests_committed": True}, {**attempt("t2", False), "tests_committed": True}]
+    out = _compare(tmp_path, rows, rows)
+    assert out.returncode == 0, out.stderr
+    assert "delivered the task's tests differently" not in out.stdout

@@ -171,7 +171,7 @@ class TestIsolatedWorkspace:
             ws.close()
 
     def test_uncommitted_tests_are_lost_to_the_same_tidying(self, tmp_path):
-        # The default, kept for comparability: the same commands revert them.
+        # --uncommitted-tests, the pre-0.3 default: the same commands revert them.
         from groundhog.run import Workspace
         repo, task = self._repo(tmp_path)
         ws = Workspace(repo, task, None, "python -m pytest {tests}", 30, isolated=True)

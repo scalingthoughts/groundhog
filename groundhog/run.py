@@ -500,8 +500,8 @@ def attempt(repo: Path, task: dict, model: str, cfg: argparse.Namespace, run_ind
     # An external agent has a shell, and a worktree would show it the fix.
     ws = Workspace(repo, task, cfg.venv, cfg.test_cmd, cfg.timeout,
                    isolated=bool(getattr(cfg, "agent_cmd", None)),
-                   commit_tests=bool(getattr(cfg, "commit_tests", False)))
-    record.tests_committed = bool(getattr(cfg, "commit_tests", False))
+                   commit_tests=bool(getattr(cfg, "commit_tests", True)))
+    record.tests_committed = bool(getattr(cfg, "commit_tests", True))
 
     if getattr(cfg, "agent_cmd", None):
         record.agent = getattr(cfg, "agent", None) or "external"
@@ -722,9 +722,13 @@ def main() -> int:
                          "patches are unreadable: auto (if available), required, off")
     ap.add_argument("--sandbox-deny", type=Path, action="append", default=[], metavar="PATH",
                     help="another path the agent must not read, e.g. a second clone; repeatable")
-    ap.add_argument("--commit-tests", action="store_true",
-                    help="give the agent the task's tests as a commit on top of the parent, "
-                         "not as uncommitted changes it might revert")
+    delivery = ap.add_mutually_exclusive_group()
+    delivery.add_argument("--commit-tests", dest="commit_tests", action="store_true", default=True,
+                          help="give the agent the task's tests as a commit on top of the parent "
+                               "(the default since 0.3, #59)")
+    delivery.add_argument("--uncommitted-tests", dest="commit_tests", action="store_false",
+                          help="leave the task's tests as uncommitted changes, as before 0.3; "
+                               "use it to reproduce earlier results")
     ap.add_argument("--no-patches", action="store_true", help="do not save each attempt's diff")
     ap.add_argument("--resume", action="store_true",
                     help="append to --out, skipping attempts already recorded there")

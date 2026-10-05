@@ -109,8 +109,7 @@ agent takes on its command line can be the change. `--before-cmd` and
 `--after-cmd` take two whole commands instead, for comparing different
 agents. Run it again to resume; everything lands in
 `.groundhog/<repo>/ab/<before>-vs-<after>/`, including every attempt's patch.
-Add `--commit-tests` (see [#59](../../issues/59)) and `--fail-on-regression`
-for CI.
+Add `--fail-on-regression` for CI.
 
 Underneath, it is three commands you can also run yourself:
 
@@ -227,10 +226,12 @@ machine has one, a run without one prints a warning before it starts, and
 another copy of the repo. The public repository on the network is
 out of its reach, so a public repo's recent commits remain findable online.
 
-`--commit-tests` hands the agent the task's tests as a commit rather than as
-uncommitted changes. The case study found an agent reverting uncommitted
-tests as if they were stray edits; with them committed it never did
-([#59](../../issues/59) proposes making this the default).
+The agent gets the task's tests as a commit on top of the parent, the way
+they would look after a teammate pushed failing tests. Before 0.3 they were
+uncommitted changes, and the case study found an agent reverting them as if
+they were stray edits; with them committed it never did ([#59](../../issues/59)).
+`--uncommitted-tests` restores the old behaviour for reproducing earlier
+results, and `compare` warns when two runs delivered the tests differently.
 
 `--models` runs Groundhog's own small tool-calling loop against any model:
 
@@ -408,7 +409,7 @@ repositories and time windows, so a number without them is not reproducible.
   author  = {Shankaranarayanan Venkataraman, Abhinav},
   title   = {{Groundhog}: Replaying Git History as a Regression Test for Coding Agents},
   year    = {2026},
-  version = {0.2.0},
+  version = {0.3.0},
   url     = {https://github.com/scalingthoughts/groundhog},
   license = {Apache-2.0}
 }

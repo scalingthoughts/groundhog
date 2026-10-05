@@ -207,6 +207,17 @@ def main() -> int:
               f"a smaller\n  comparison than it appears. Pin one task set and "
               f"re-run both arms.{RESET}")
 
+    delivery_a = {bool(r.get("tests_committed", False)) for r in a}
+    delivery_b = {bool(r.get("tests_committed", False)) for r in b}
+    if delivery_a != delivery_b:
+        def mode(s: set) -> str:
+            return "mixed" if len(s) > 1 else ("committed" if True in s else "uncommitted")
+        print(f"\n{RED}WARNING: these runs delivered the task's tests differently "
+              f"({mode(delivery_a)} vs {mode(delivery_b)}).{RESET}")
+        print(f"{DIM}  Agents that tidy with git checkout/restore/stash lose uncommitted tests, so\n"
+              f"  the difference below may be the harness, not the agent (#59). Re-run the\n"
+              f"  older arm without --uncommitted-tests, or the newer one with it.{RESET}")
+
     result = mcnemar(a, b)
     lo_a, hi_a = wilson(round(result.a_rate * result.shared_tasks), result.shared_tasks)
     lo_b, hi_b = wilson(round(result.b_rate * result.shared_tasks), result.shared_tasks)

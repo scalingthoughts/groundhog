@@ -109,8 +109,11 @@ def main() -> int:
     ap.add_argument("--agent-timeout", type=int, default=900, help="seconds the agent may run per task")
     ap.add_argument("--sandbox", choices=("auto", "required", "off"), default="auto")
     ap.add_argument("--sandbox-deny", type=Path, action="append", default=[], metavar="PATH")
-    ap.add_argument("--commit-tests", action="store_true",
-                    help="give the agent the task's tests as a commit, not as uncommitted changes")
+    delivery = ap.add_mutually_exclusive_group()
+    delivery.add_argument("--commit-tests", dest="commit_tests", action="store_true", default=True,
+                          help="give the agent the task's tests as a commit (the default, #59)")
+    delivery.add_argument("--uncommitted-tests", dest="commit_tests", action="store_false",
+                          help="leave the tests uncommitted, as before 0.3")
     ap.add_argument("--tasks", type=Path, help="default .groundhog/<repo>/tasks.jsonl")
     ap.add_argument("--out-dir", type=Path, help="default .groundhog/<repo>/ab/<before>-vs-<after>/")
     ap.add_argument("--fail-on-regression", action="store_true",
@@ -179,8 +182,8 @@ def main() -> int:
               "--agent-timeout", str(cfg.agent_timeout), "--sandbox", cfg.sandbox, "--resume"]
     for path in cfg.sandbox_deny:
         common += ["--sandbox-deny", str(path)]
-    if cfg.commit_tests:
-        common.append("--commit-tests")
+    if not cfg.commit_tests:
+        common.append("--uncommitted-tests")
 
     # run's own warning would land in the per-arm logs; say it once, here.
     from . import sandbox as sandboxing
