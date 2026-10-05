@@ -21,6 +21,7 @@ class ArmCost:
     attempts: int
     solved: int
     priced: int                 # attempts with a known cost
+    unpriced_timeouts: int      # unpriced because the agent was killed before reporting
     total_usd: float | None     # None unless every attempt has a cost
     median_seconds: float | None
     p90_seconds: float | None
@@ -58,6 +59,8 @@ def summarise(records: list[dict]) -> ArmCost:
         attempts=len(records),
         solved=sum(1 for r in records if r.get("solved")),
         priced=len(known),
+        unpriced_timeouts=sum(1 for r in records if r.get("cost_usd") is None
+                              and "timed out" in (r.get("error") or "")),
         # Partial coverage would understate the total, so it is unknown rather than low.
         # fsum: the same total on every Python (3.12's sum() compensates, 3.10's does not).
         total_usd=math.fsum(known) if records and len(known) == len(records) else None,
@@ -88,10 +91,18 @@ def cost_line(effect, a: ArmCost, b: ArmCost, label_a: str, label_b: str,
     rules out a drop of `min_effect` (ab's --min-effect) does the line say B
     is no more than that much worse: a non-inferiority claim at that margin.
     """
-    unknown = [label for label, arm in ((label_a, a), (label_b, b)) if arm.total_usd is None]
+    unknown = [(label, arm) for label, arm in ((label_a, a), (label_b, b)) if arm.total_usd is None]
     if unknown:
-        return (f"Cost: unknown for {' and '.join(unknown)}; the agent did not report its spend "
-                f"(Claude Code does with --output-format json).")
+        why = []
+        for label, arm in unknown:
+            missing = arm.attempts - arm.priced
+            if arm.unpriced_timeouts == missing:
+                why.append(f"{label}: {missing} of {arm.attempts} attempt(s) timed out before the agent "
+                           f"reported its spend, and those are usually the most expensive")
+            else:
+                why.append(f"{label}: {missing} of {arm.attempts} attempt(s) have no reported spend "
+                           f"(Claude Code reports it with --output-format json)")
+        return "Cost: unknown, not zero. " + "; ".join(why) + "."
     if a.per_solve is None or b.per_solve is None:
         nothing = label_a if a.per_solve is None else label_b
         return (f"Cost: {label_a} {money(a.total_usd)}, {label_b} {money(b.total_usd)} in total; "

@@ -38,7 +38,7 @@ def test_line_says_unknown_when_an_arm_has_no_cost():
     a = [rec(f"t{i}", True, 0.2) for i in range(5)]
     b = [rec(f"t{i}", True) for i in range(5)]
     line = costs.cost_line(stats.paired_effect(a, b), costs.summarise(a), costs.summarise(b), "old", "new")
-    assert line.startswith("Cost: unknown for new")
+    assert line.startswith("Cost: unknown, not zero. new: 5 of 5 attempt(s) have no reported spend")
 
 
 def test_null_quality_never_claims_as_good():
@@ -92,3 +92,10 @@ def test_small_task_sets_cannot_claim_non_inferiority():
     line = costs.cost_line(stats.paired_effect(a, b), costs.summarise(a), costs.summarise(b),
                            "sonnet", "haiku", 0.10)
     assert line.startswith("No detectable quality difference") and "can't rule out a 10-point drop" in line
+
+
+def test_timeouts_explain_the_missing_cost():
+    a = [rec(f"t{i}", True, 0.2) for i in range(3)]
+    b = [rec("t0", True, 0.3), rec("t1", True, 0.3), {**rec("t2", False), "error": "agent timed out after 900s"}]
+    line = costs.cost_line(stats.paired_effect(a, b), costs.summarise(a), costs.summarise(b), "old", "new")
+    assert "new: 1 of 3 attempt(s) timed out before the agent reported its spend" in line
