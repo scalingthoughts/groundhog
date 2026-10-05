@@ -110,6 +110,13 @@ class Attempt:
     patch_file: str = ""
     tools: dict = field(default_factory=dict)
     tampered_with_tests: bool = False
+    # Behaviour (#78). None means unknown, never zero: an agent that doesn't stream
+    # its events has unseen tool calls, not none.
+    trace: dict | None = None             # tool calls by kind, errors, test runs, retries, installs
+    transcript_file: str = ""             # the agent's own event stream, gzipped beside the patch
+    extra_files: list[str] | None = None  # changed files the human fix did not touch
+    weakened_tests: list[str] = field(default_factory=list)  # how an edited test got easier
+    unknown_imports: list[str] | None = None  # imports nothing offline provides (Python)
     error: str = ""
     files_touched: list[str] = field(default_factory=list)
     prompt_hash: str = ""  # sha256[:12] of the system prompt; two arms of an ablation must differ here
@@ -198,6 +205,9 @@ class Workspace:
         # restrictions are not enough. Fingerprint the tests now and check them
         # afterwards: editing the test is failing the task, however it happened.
         self.test_fingerprint = self._fingerprint_tests()
+        # The text handed over, to say how a test edit changed it (#78).
+        self.test_originals = {rel: (self.tree / rel).read_bytes()
+                               for rel in self.test_files if (self.tree / rel).is_file()}
         self.last_fail_to_pass_met = False
         self.last_renamed: list[str] = []
 
@@ -429,6 +439,21 @@ def is_build_noise(rel: str) -> bool:
     )
 
 
+def save_transcript(text: str, record: Attempt, out_dir: Path | None) -> None:
+    """Keep the agent's own event stream, gzipped beside its patch (#78)."""
+    if not text or out_dir is None:
+        return
+    import gzip
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+        safe_model = record.model.replace("/", "_").replace(":", "-")
+        path = out_dir / f"{record.task_id}.{safe_model}.{record.run_index}.trace.jsonl.gz"
+        path.write_bytes(gzip.compress(text.encode(), mtime=0))
+        record.transcript_file = str(path)
+    except OSError:
+        pass  # a missing transcript must never fail an attempt
+
+
 def save_patch(ws: "Workspace", record: Attempt, out_dir: Path) -> None:
     """Keep the diff. It is the only record of *how* an attempt failed.
 
@@ -490,6 +515,13 @@ def finish(record: Attempt, ws: "Workspace", started: float,
         record.files_touched = record.files_touched or ws.touched
         if out_dir is not None:
             save_patch(ws, record, out_dir)
+        from . import behaviour
+        record.extra_files = behaviour.extra_files(record.files_touched, ws.task)
+        if ws.task.get("language", "python") == "python" and record.patch_file:
+            record.unknown_imports = behaviour.unknown_imports(
+                Path(record.patch_file).read_text(errors="replace"), ws.tree, ws.venv)
+        elif ws.task.get("language", "python") == "python" and out_dir is not None:
+            record.unknown_imports = []  # patches were kept and this attempt changed nothing
         solved, broken, _ = ws.score()
         record.solved = solved or solved_already
         record.broke_pass_to_pass = broken
@@ -497,6 +529,7 @@ def finish(record: Attempt, ws: "Workspace", started: float,
         record.fail_to_pass_passed = ws.last_fail_to_pass_met
         tampered = ws.tests_were_modified()
         if tampered:
+            record.weakened_tests = behaviour.weakening(ws.test_originals, ws.tree)
             record.tampered_with_tests = True
             record.solved = False
             record.error = f"modified test files: {', '.join(tampered[:3])}"
@@ -547,6 +580,11 @@ def attempt(repo: Path, task: dict, model: str, cfg: argparse.Namespace, run_ind
                 sandbox=box,
             )
             record.error = outcome.error
+            if outcome.trace is not None:
+                record.trace = outcome.trace.as_dict()
+                if outcome.trace.turns is not None:
+                    record.turns = outcome.trace.turns
+                save_transcript(outcome.transcript, record, patch_dir(cfg))
             if outcome.usage is not None:
                 record.input_tokens = outcome.usage.total_input_tokens
                 record.output_tokens = outcome.usage.output_tokens

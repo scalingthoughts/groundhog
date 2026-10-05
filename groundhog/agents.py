@@ -31,6 +31,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .traces import AgentTrace, parse_trace
+
 if TYPE_CHECKING:
     from .sandbox import Sandbox
 
@@ -56,11 +58,11 @@ class Preset:
 PRESETS: dict[str, Preset] = {
     "claude-code": Preset(
         "claude-code", "claude",
-        "claude -p {prompt} --permission-mode bypassPermissions --output-format json",
+        "claude -p {prompt} --permission-mode bypassPermissions --output-format stream-json --verbose",
         "npm install -g @anthropic-ai/claude-code",
         verified=True,
         notes="bypassPermissions is safe here: the agent only ever sees a throwaway worktree; "
-              "--output-format json lets Groundhog read its tokens and cost",
+              "stream-json lets Groundhog read its tool calls (#78), tokens and cost (#47)",
     ),
     "aider": Preset(
         "aider", "aider",
@@ -217,6 +219,8 @@ class AgentRun:
     command: str = ""
     error: str = ""
     usage: AgentUsage | None = None
+    trace: "AgentTrace | None" = None   # tool calls and the like, when the agent streams them (#78)
+    transcript: str = ""                # the agent's full stdout, kept when it is a structured trace
 
 
 def build_prompt(task: dict, failure: str, test_cmd: str) -> str:
@@ -288,9 +292,18 @@ def run_external(
         result.output = (proc.stdout + proc.stderr)[-20000:]
         # Before truncation: the result object is the end of stdout, and stderr follows it.
         result.usage = parse_usage(proc.stdout)
+        result.trace = parse_trace(proc.stdout)
+        if result.trace is not None:
+            result.transcript = proc.stdout
     except subprocess.TimeoutExpired as exc:
         result.timed_out = True
-        result.output = (exc.stdout or b"").decode(errors="replace")[-8000:] if exc.stdout else ""
+        partial = exc.stdout or ""
+        partial = partial.decode(errors="replace") if isinstance(partial, bytes) else partial
+        result.output = partial[-8000:]
+        # A killed agent still streamed what it did until then; its trace is partial (finished=False).
+        result.trace = parse_trace(partial)
+        if result.trace is not None:
+            result.transcript = partial
         result.error = f"agent timed out after {timeout}s"
     except Exception as exc:
         result.error = f"{type(exc).__name__}: {exc}"

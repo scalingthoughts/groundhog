@@ -187,8 +187,9 @@ Next to the quality verdict, `ab` and `compare` report each side's total
 cost, cost per solved task and median and p90 time, and one line putting
 the two together ("No detectable quality difference (95% interval -18 to
 +5 points); haiku at 19% less per solve"). Cost comes from the agent's own
-report: the `claude-code` preset asks for `--output-format json`, so add
-that flag to a custom `--agent-cmd` running Claude Code. Agents that report
+report: the `claude-code` preset asks for `--output-format stream-json
+--verbose` (plain `--output-format json` gives cost but not tool calls), so add
+that to a custom `--agent-cmd` running Claude Code. Agents that report
 nothing show "unknown", never $0.
 
 Underneath, it is three commands you can also run yourself:
@@ -221,6 +222,23 @@ to catch a real regression. It shows what changed in how the agent worked
 loop, tool calls and errors) and every task that flipped, with why the losing
 side failed. On 36 tasks, expect to catch big regressions, not small ones;
 `--repeats` runs each task several times when you need more.
+
+### How the agent worked, not only whether it solved
+
+Solve rate is the verdict. Under it, `compare` shows behaviour as secondary
+outcomes: tool calls, test runs, turns, re-run commands, packages installed,
+files changed that the real fix didn't touch, imports that nothing available
+offline provides, and whether an edited test was made easier (assertions or
+tests removed, skips added). External agents report these when they stream
+their events; the `claude-code` preset does, and keeps each transcript,
+gzipped, beside the patch. An agent that streams nothing shows these as
+unknown, not zero.
+
+Each measure is paired over tasks with a 95% interval, and p-values are
+Holm-corrected across the measures shown. A measure is marked only when its
+interval excludes zero and its corrected p stays below 0.05; with fewer than
+ten tasks it says "too few to tell". On a few dozen tasks, "tests modified 4%
+to 17%" is usually noise, and Groundhog won't flag it.
 
 ## Test a CLAUDE.md change
 

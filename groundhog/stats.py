@@ -474,3 +474,65 @@ def noise(a: list[dict], b: list[dict]) -> Noise:
     within = sum(luck(*fa[t]) + luck(*fb[t]) for t in shared) / len(shared)
     of_means = sum(luck(*fa[t]) / fa[t][1] + luck(*fb[t]) / fb[t][1] for t in shared) / len(shared)
     return Noise(len(shared), repeats, variance, within, max(0.0, variance - of_means), before_rate)
+
+
+# --- Secondary outcomes (#78) -------------------------------------------------
+
+
+def holm(p_values: list[float]) -> list[float]:
+    """Holm-adjusted p-values, in the input order (step-down, monotone, capped at 1)."""
+    order = sorted(range(len(p_values)), key=lambda i: p_values[i])
+    adjusted = [1.0] * len(p_values)
+    running = 0.0
+    m = len(p_values)
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (m - rank) * p_values[i]))
+        adjusted[i] = running
+    return adjusted
+
+
+@dataclass
+class PairedValue:
+    """B - A on a per-attempt measure, averaged within each task, paired over tasks."""
+
+    tasks: int
+    a_mean: float
+    b_mean: float
+    low: float
+    high: float
+    p_value: float
+
+    @property
+    def delta(self) -> float:
+        return self.b_mean - self.a_mean
+
+    @property
+    def excludes_zero(self) -> bool:
+        return self.low > 0 or self.high < 0
+
+
+def paired_values(a: list[dict], b: list[dict], value, binary: bool = False, seed: int = 0) -> PairedValue | None:
+    """Paired comparison of value(record) (None = unknown, skipped) over tasks both sides measured."""
+    def per_task(records):
+        tally: dict[str, list[float]] = defaultdict(list)
+        for r in records:
+            v = value(r)
+            if v is not None:
+                tally[r["task_id"]].append(float(v))
+        return tally
+    ta, tb = per_task(a), per_task(b)
+    shared = sorted(set(ta) & set(tb))
+    if not shared:
+        return None
+    if binary:
+        fa = [r for r in a if r["task_id"] in shared and value(r) is not None]
+        fb = [r for r in b if r["task_id"] in shared and value(r) is not None]
+        e = paired_effect(fa, fb, key=lambda r: bool(value(r)), seed=seed)
+        return PairedValue(e.tasks, e.a_rate, e.b_rate, e.low, e.high, e.p_value)
+    ma = {t: sum(ta[t]) / len(ta[t]) for t in shared}
+    mb = {t: sum(tb[t]) / len(tb[t]) for t in shared}
+    diffs = [mb[t] - ma[t] for t in shared]
+    low, high = task_bootstrap(diffs, seed)
+    p = sign_flip_p([Fraction(d).limit_denominator(1000) for d in diffs], seed)
+    n = len(shared)
+    return PairedValue(n, sum(ma.values()) / n, sum(mb.values()) / n, low, high, p)

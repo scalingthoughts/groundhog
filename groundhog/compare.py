@@ -18,7 +18,7 @@ from pathlib import Path
 
 from statistics import median
 
-from . import costs
+from . import costs, secondary
 from .stats import detectable, diff_floor, mcnemar, noise, outcomes, paired_effect, tasks_for, wilson
 
 BOLD, DIM, GREEN, RED, RESET = "\033[1m", "\033[2m", "\033[32m", "\033[31m", "\033[0m"
@@ -219,6 +219,7 @@ def plain_verdict(result, lost: list[tuple[str, str]], won: list[tuple[str, str]
         ca = costs.summarise([r for r in a if r["task_id"] in shared])
         cb = costs.summarise([r for r in b if r["task_id"] in shared])
         lines.append(costs.cost_line(effect, ca, cb, label_a, label_b, min_effect))
+        lines.extend(secondary.verdict_lines(secondary.rows(a, b), label_a, label_b))
     if a is not None and b is not None:
         for row in risk_rows(a, b):
             if row["a"] or row["b"]:
@@ -381,8 +382,8 @@ def main() -> int:
             print(f"{DIM}  {row['what']}: {cfg.label_a} {row['a']}/{row['a_n']} ({ci(row['a_ci'])}), "
                   f"{cfg.label_b} {row['b']}/{row['b_n']} ({ci(row['b_ci'])}), paired p = {row['p_value']:.2f}{RESET}")
     if ba["median_calls"] is None and bb["median_calls"] is None:
-        print(f"{DIM}  Tool-call figures are recorded by the built-in loop only; "
-              f"external agents' calls are not visible to the harness.{RESET}")
+        print(f"{DIM}  Tool-call figures here are the built-in loop's; an external agent's appear under "
+              f"BEHAVIOUR when it streams its events (the claude-code preset does).{RESET}")
 
     cost_a, cost_b = costs.summarise(a_shared), costs.summarise(b_shared)
     print(f"\n{BOLD}COST AND TIME{RESET}  {DIM}shared tasks only{RESET}")
@@ -391,6 +392,11 @@ def main() -> int:
         print(line)
     cost_verdict = costs.cost_line(effect, cost_a, cost_b, cfg.label_a, cfg.label_b, cfg.min_effect / 100)
     print(f"  {cost_verdict}")
+
+    behaviour_rows = secondary.rows(a_shared, b_shared)
+    print(f"\n{BOLD}BEHAVIOUR (secondary){RESET}  {DIM}paired over shared tasks; not part of the verdict{RESET}")
+    for line in secondary.table(behaviour_rows, cfg.label_a, cfg.label_b):
+        print(line)
 
     tasks = None
     if cfg.tasks and cfg.tasks.exists():
@@ -424,6 +430,7 @@ def main() -> int:
         "effect": effect.as_dict(),
         "power": reach,
         "cost": {"baseline": cost_a.as_dict(), "current": cost_b.as_dict(), "verdict": cost_verdict},
+        "behaviour_secondary": secondary.as_json(behaviour_rows),
         "risks": {r["key"]: {"baseline": [r["a"], r["a_n"]], "current": [r["b"], r["b_n"]],
                              "p_value": round(r["p_value"], 5)} for r in risks},
         "behaviour": {"baseline": ba, "current": bb},

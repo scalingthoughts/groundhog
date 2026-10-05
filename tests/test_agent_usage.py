@@ -10,7 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from groundhog import agents  # noqa: E402
 
-FIXTURE = Path(__file__).parent / "fixtures" / "claude-code-result.json"
+FIXTURES = Path(__file__).parent / "fixtures"
+FIXTURE = FIXTURES / "claude-code-result.json"
 
 
 def test_claude_code_json_result():
@@ -21,6 +22,13 @@ def test_claude_code_json_result():
         (10, 8798, 21448, 66)
     assert usage.total_input_tokens == 10 + 8798 + 21448
     assert usage.cost_usd == 0.0200808
+
+
+def test_real_stream_json_trace():
+    # Captured from Claude Code 2.1.276 with --output-format stream-json --verbose;
+    # the result event is not the last line.
+    usage = agents.parse_usage((FIXTURES / "claude-code-stream.jsonl").read_text())
+    assert usage.cost_usd == 0.076465 and usage.output_tokens == 855
 
 
 def test_stream_json_takes_the_final_result_line():
@@ -52,4 +60,4 @@ def test_run_external_reads_usage_before_stderr_and_truncation(tmp_path):
 
 
 def test_the_claude_code_preset_asks_for_json():
-    assert "--output-format json" in agents.PRESETS["claude-code"].command
+    assert "--output-format stream-json --verbose" in agents.PRESETS["claude-code"].command
