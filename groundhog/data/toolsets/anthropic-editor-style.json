@@ -1,0 +1,15 @@
+{
+  "name": "anthropic-editor-style",
+  "notes": "Shaped like the Anthropic API's text editor tool: one tool, str_replace_based_edit_tool, with a command argument; view lists a directory or reads a file, create writes a whole file (file_text). Only view and create are offered. str_replace and insert would be new edit actions with different semantics from whole-file writes, so they are left out rather than faked. The real tool is a server-defined schema; this is a client-defined lookalike with the same names. The test runner keeps Groundhog's name, as in claude-code-style.",
+  "tools": [
+    {"name": "str_replace_based_edit_tool",
+     "description": "View a directory or file in the repository, or create a file with new contents. Test files are rejected.",
+     "dispatch": {"param": "command", "description": "view or create",
+                  "values": {"view": "view", "create": "write_file"}},
+     "params": {"path": {"name": "path", "description": "path relative to the repo root"},
+                "content": {"name": "file_text", "description": "the whole new file, for create"}},
+     "required": ["command", "path"]},
+    {"name": "run_tests", "description": "Run the task's test suite and return the output.",
+     "action": "run_tests"}
+  ]
+}

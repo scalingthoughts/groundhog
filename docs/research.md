@@ -43,6 +43,25 @@ python -m groundhog compare results/names-plain.jsonl results/names-descriptive.
     --label-a plain --label-b descriptive
 ```
 
+With Groundhog's own loop you don't need an agent of your own: `--toolset`
+renames its tools without changing what they do, and `ab --model` runs both
+sides paired and interleaved:
+
+```bash
+python -m groundhog ab . --model ollama:qwen2.5-coder:7b --tasks tasks/pinned.jsonl \
+    --before-toolset default --after-toolset my-names.json --repeats 5
+```
+
+A toolset file names each of the four actions (`list_files`, `read_file`,
+`write_file`, `run_tests`, or `view` for list-or-read), its description, its
+parameter names, and optional decoy tools that only return an error. The format
+is documented in `groundhog/toolsets.py`; the presets in
+`groundhog/data/toolsets/` are examples. A toolset can rename an action but not
+remove one, and arguments under names the set doesn't present are dropped, so
+a model that falls back on the default names gets the same feedback under every
+set. Each attempt's `tools.unknown_calls` lists the tools the model reached for
+that weren't there.
+
 Your agent gets a prepared checkout (the parent commit, with the task's tests
 committed on top) and a prompt file; what it does in between is entirely yours. Placeholders available in `--agent-cmd` are
 `{prompt_file}`, `{prompt}`, `{repo}` and `{test_cmd}`, and the same values are

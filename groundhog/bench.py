@@ -95,6 +95,8 @@ def forwarded(cfg) -> list[str]:
         flags += ["--sample", str(cfg.sample), "--seed", str(cfg.seed)]
     if cfg.system_prompt:
         flags += ["--system-prompt", str(cfg.system_prompt)]
+    if getattr(cfg, "toolset", None):
+        flags += ["--toolset", str(cfg.toolset)]
     if cfg.no_patches:
         flags.append("--no-patches")
     return flags
@@ -134,6 +136,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0, help="seed for --sample")
     ap.add_argument("--system-prompt", type=Path, metavar="FILE",
                     help="replace the built-in loop's system prompt")
+    ap.add_argument("--toolset", metavar="NAME|FILE",
+                    help="how the built-in loop's tools are presented (see run --toolset)")
     ap.add_argument("--no-patches", action="store_true", help="do not save each attempt's diff")
     ap.add_argument("--uncommitted-tests", action="store_true",
                     help="leave the task's tests uncommitted, as before 0.3 (#59)")

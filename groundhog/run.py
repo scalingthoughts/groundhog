@@ -38,10 +38,19 @@ those tests pass. Work directly in the repository using the tools provided.
 Rules:
 - Do NOT modify any test file. Changing the tests is failing the task.
 - Make the smallest change that genuinely fixes the problem.
-- Use run_tests to check your work before you finish.
+- Use {run_tests} to check your work before you finish.
 - When the tests pass, say DONE and stop."""
 
 MAX_FILE_BYTES = 120_000
+
+
+def system_for(toolset) -> str:
+    """The default system prompt, naming the test runner as the toolset presents it.
+
+    With the default toolset this is the prompt as it always was, so earlier
+    prompt hashes still match.
+    """
+    return SYSTEM.replace("{run_tests}", toolset.mention("run_tests"))
 
 # `git worktree add` and `remove` on the same repository race on .git/index.lock
 # and fail intermittently when run concurrently. Everything else an attempt
@@ -67,17 +76,31 @@ class ToolStats:
     recovered_from_text: int = 0 # tool call arrived as prose, not a tool_call
     first_edit_turn: int | None = None
     by_name: dict[str, int] = field(default_factory=dict)
+    # Every call to a tool that doesn't exist, with its exact name and arguments
+    # (#84): which names a model reaches for is the finding, not just how often.
+    unknown_calls: list[dict] = field(default_factory=list)
 
-    def record(self, name: str, result: str, turn: int, known: set[str]) -> None:
+    MAX_UNKNOWN_LOGGED = 50
+
+    def record(self, name: str, result: str, turn: int, known: set[str],
+               action: str | None = None, args: dict | None = None) -> None:
+        """One call as the model made it. `action` is what it dispatched to, when
+        a toolset renamed it; without one the name is taken to be the action."""
         self.calls += 1
         self.by_name[name] = self.by_name.get(name, 0) + 1
         if name not in known:
             self.unknown_tool += 1
+            if len(self.unknown_calls) < self.MAX_UNKNOWN_LOGGED:
+                try:
+                    shown = json.dumps(args or {}, sort_keys=True)
+                except (TypeError, ValueError):
+                    shown = repr(args)
+                self.unknown_calls.append({"name": name, "args": shown[:500], "turn": turn})
         if result.startswith("error:"):
             self.errors += 1
             if "arguments" in result or "no such" in result:
                 self.malformed_args += 1
-        elif name == "write_file" and self.first_edit_turn is None:
+        elif (action or name) == "write_file" and self.first_edit_turn is None:
             self.first_edit_turn = turn
 
 
@@ -120,42 +143,8 @@ class Attempt:
     error: str = ""
     files_touched: list[str] = field(default_factory=list)
     prompt_hash: str = ""  # sha256[:12] of the system prompt; two arms of an ablation must differ here
-
-
-def tools_for(test_files: set[str]) -> list[dict]:
-    return [
-        {
-            "name": "list_files",
-            "description": "List files under a directory, relative to the repo root.",
-            "schema": {
-                "type": "object",
-                "properties": {"path": {"type": "string", "description": "directory, default '.'"}},
-            },
-        },
-        {
-            "name": "read_file",
-            "description": "Read a file from the repository.",
-            "schema": {
-                "type": "object",
-                "properties": {"path": {"type": "string"}},
-                "required": ["path"],
-            },
-        },
-        {
-            "name": "write_file",
-            "description": "Overwrite a source file with new contents. Test files are rejected.",
-            "schema": {
-                "type": "object",
-                "properties": {"path": {"type": "string"}, "content": {"type": "string"}},
-                "required": ["path", "content"],
-            },
-        },
-        {
-            "name": "run_tests",
-            "description": "Run the task's test suite and return the output.",
-            "schema": {"type": "object", "properties": {}},
-        },
-    ]
+    toolset: str = ""       # built-in loop: the toolset's name (#84); empty for external agents
+    toolset_hash: str = ""  # sha256[:12] of the toolset; attempts under different toolsets never pool
 
 
 class Workspace:
@@ -180,7 +169,9 @@ class Workspace:
         self.touched: list[str] = []
         self.stats = ToolStats()
         self.turn = 0
-        self.known_tools = {"list_files", "read_file", "write_file", "run_tests"}
+        from .toolsets import Toolset
+        self.toolset = Toolset.load(None)
+        self.known_tools = self.toolset.names
 
         if isolated:
             self._isolated_checkout()
@@ -316,16 +307,29 @@ class Workspace:
         solved = target_met and not broken
         return solved, len(broken), result.output
 
+    def use(self, toolset) -> None:
+        """Present the tools through this toolset (#84); dispatch is unchanged."""
+        self.toolset = toolset
+        self.known_tools = toolset.names
+
     def call(self, name: str, args: dict) -> str:
-        """Dispatch a tool call. A bad argument is feedback, never a crash."""
-        try:
-            result = self._call(name, args)
-        except Exception as exc:
-            result = f"error: {type(exc).__name__}: {exc}"
-        self.stats.record(name, result, self.turn, self.known_tools)
+        """Dispatch a tool call as the model made it. A bad argument is feedback, never a crash."""
+        action, canonical, error = self.toolset.translate(name, args)
+        if error is not None:
+            result = error
+        else:
+            try:
+                result = self._call(action, canonical)
+            except Exception as exc:
+                result = f"error: {type(exc).__name__}: {exc}"
+        self.stats.record(name, result, self.turn, self.known_tools, action, args)
         return result
 
     def _call(self, name: str, args: dict) -> str:
+        if name == "view":  # a directory lists, a file reads (Anthropic's editor tool)
+            target = self._resolve(args.get("path") or ".")
+            name = "list_files" if target is not None and target.is_dir() else "read_file"
+
         if name == "list_files":
             base = self._resolve(args.get("path") or ".")
             if base is None or not base.exists():
@@ -544,7 +548,9 @@ def attempt(repo: Path, task: dict, model: str, cfg: argparse.Namespace, run_ind
     record = Attempt(repo=repo.name, task_id=task["sha"][:12], subject=task["subject"], model=model, run_index=run_index)
     from .mine import difficulty
     record.difficulty = task.get("difficulty") or difficulty(task)
-    system = getattr(cfg, "system_prompt_text", None) or SYSTEM
+    from .toolsets import Toolset
+    toolset = getattr(cfg, "toolset_obj", None) or Toolset.load(None)
+    system = getattr(cfg, "system_prompt_text", None) or system_for(toolset)
     record.prompt_hash = hashlib.sha256(system.encode()).hexdigest()[:12]
     started = time.monotonic()
     solved = False
@@ -608,7 +614,9 @@ def attempt(repo: Path, task: dict, model: str, cfg: argparse.Namespace, run_ind
             "Fix the source so these tests pass."
         )
 
-        tools = tools_for(ws.test_files)
+        ws.use(toolset)
+        record.toolset, record.toolset_hash = toolset.name, toolset.hash
+        tools = toolset.schema()
         for turn in range(cfg.max_turns):
             record.turns = turn + 1
             ws.turn = turn + 1
@@ -628,9 +636,9 @@ def attempt(repo: Path, task: dict, model: str, cfg: argparse.Namespace, run_ind
                 chat.say(
                     "The tests still fail. You have not finished.\n\n"
                     f"```\n{tail(output, 40)}\n```\n\n"
-                    + ("Call write_file to change the source -- you have not edited anything yet."
+                    + (f"Call {toolset.mention('write_file')} to change the source -- you have not edited anything yet."
                        if not ws.touched
-                       else "Keep going: read the relevant source, then call write_file with a fix.")
+                       else f"Keep going: read the relevant source, then call {toolset.mention('write_file')} with a fix.")
                 )
                 continue
 
@@ -824,6 +832,10 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=0, help="seed for --sample; same seed, same tasks")
     ap.add_argument("--system-prompt", type=Path, metavar="FILE",
                     help="replace the built-in loop's system prompt; its hash is recorded per attempt")
+    ap.add_argument("--toolset", metavar="NAME|FILE",
+                    help="how the built-in loop's tools are named and described: a preset "
+                         "(default, opaque, opaque-bare, claude-code-style, anthropic-editor-style) "
+                         "or a JSON/TOML file; recorded per attempt (#84)")
     if "--list-agents" in sys.argv:
         print(describe_presets())
         return 0
@@ -891,6 +903,18 @@ def main() -> int:
                   file=sys.stderr)
             return 2
         cfg.system_prompt_text = cfg.system_prompt.read_text()
+    cfg.toolset_obj = None
+    if cfg.toolset:
+        if cfg.agent_cmd:
+            print("--toolset only applies to the built-in loop; external agents bring their own tools",
+                  file=sys.stderr)
+            return 2
+        from .toolsets import Toolset, ToolsetError
+        try:
+            cfg.toolset_obj = Toolset.load(cfg.toolset)
+        except (OSError, ToolsetError) as exc:
+            print(f"error: --toolset {cfg.toolset}: {exc}", file=sys.stderr)
+            return 2
     models = [m.strip() for m in cfg.models.split(",") if m.strip()]
     if not tasks:
         print("no tasks -- run mine and validate first", file=sys.stderr)

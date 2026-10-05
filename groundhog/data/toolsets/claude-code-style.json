@@ -1,0 +1,14 @@
+{
+  "name": "claude-code-style",
+  "notes": "Named like Claude Code's own file tools (LS, Read, Write and their file_path / content parameters) as published in its tool documentation. The test runner keeps Groundhog's name: Claude Code's runner is Bash, a general shell, and presenting run_tests as Bash would promise a capability the loop doesn't have, which changes behaviour, not presentation. Descriptions are Groundhog's.",
+  "tools": [
+    {"name": "LS", "description": "List files under a directory, relative to the repo root.",
+     "action": "list_files", "params": {"path": {"name": "path", "description": "directory, default '.'"}}},
+    {"name": "Read", "description": "Read a file from the repository.",
+     "action": "read_file", "params": {"path": {"name": "file_path"}}},
+    {"name": "Write", "description": "Overwrite a source file with new contents. Test files are rejected.",
+     "action": "write_file", "params": {"path": {"name": "file_path"}, "content": {"name": "content"}}},
+    {"name": "run_tests", "description": "Run the task's test suite and return the output.",
+     "action": "run_tests"}
+  ]
+}

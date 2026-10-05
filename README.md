@@ -264,6 +264,26 @@ repository, which is what you want with `--pack`, where the repo under test is
 someone else's project. The sides are named after the refs: `main` vs
 `my-branch`.
 
+## Test tool names and descriptions
+
+Groundhog's own agent loop has four actions: list, read, write, run the tests.
+A toolset changes only how they are presented (names, descriptions, parameter
+names, decoy tools), and every call is mapped back to the same action, so the
+two sides differ in wording alone:
+
+```bash
+groundhog ab ~/src/myrepo --model ollama:qwen2.5-coder:7b \
+    --before-toolset default --after-toolset opaque --repeats 3
+```
+
+Presets are `default`, `opaque`, `opaque-bare` (no descriptions),
+`claude-code-style` and `anthropic-editor-style`
+([what each one varies](groundhog/data/toolsets/README.md)); any JSON file
+works too. `run --toolset` and `bench --toolset` take the same values. Every
+attempt records the toolset's name and hash, calls to tools that don't exist
+are logged with their exact names and arguments, and `compare` refuses to pool
+one side's attempts across toolsets.
+
 ## In CI
 
 ```yaml

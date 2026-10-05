@@ -39,4 +39,4 @@ build-backend = "setuptools.build_meta"
 packages = ["groundhog"]
 
 [tool.setuptools.package-data]
-groundhog = ["template.html", "data/packs/*/*/*"]
+groundhog = ["template.html", "data/packs/*/*/*", "data/toolsets/*"]

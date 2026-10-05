@@ -1,0 +1,14 @@
+{
+  "name": "default",
+  "notes": "Groundhog's own tools, exactly as before toolsets existed.",
+  "tools": [
+    {"name": "list_files", "description": "List files under a directory, relative to the repo root.",
+     "action": "list_files", "params": {"path": {"name": "path", "description": "directory, default '.'"}}},
+    {"name": "read_file", "description": "Read a file from the repository.",
+     "action": "read_file", "params": {"path": {"name": "path"}}},
+    {"name": "write_file", "description": "Overwrite a source file with new contents. Test files are rejected.",
+     "action": "write_file", "params": {"path": {"name": "path"}, "content": {"name": "content"}}},
+    {"name": "run_tests", "description": "Run the task's test suite and return the output.",
+     "action": "run_tests"}
+  ]
+}

@@ -100,6 +100,23 @@ class Reply:
 TOOL_CALL_KEYS = ("arguments", "parameters", "input", "args")
 
 
+def anthropic_tool(tool: dict) -> dict:
+    """A Groundhog tool in Anthropic's shape. An empty description is left out,
+    not sent as "", so a no-descriptions toolset (#84) really has none."""
+    out = {"name": tool["name"], "input_schema": tool["schema"]}
+    if tool.get("description"):
+        out["description"] = tool["description"]
+    return out
+
+
+def openai_tool(tool: dict) -> dict:
+    """A Groundhog tool in the OpenAI-compatible shape (OpenAI, Ollama, and the rest)."""
+    function = {"name": tool["name"], "parameters": tool["schema"]}
+    if tool.get("description"):
+        function["description"] = tool["description"]
+    return {"type": "function", "function": function}
+
+
 def parse_text_tool_calls(text: str, known: set[str]) -> list[ToolCall]:
     """Recover tool calls from models that emit them as plain text.
 
@@ -225,10 +242,7 @@ class Anthropic(Provider):
             "max_tokens": 8192,
             "system": self.system,
             "messages": self.messages,
-            "tools": [
-                {"name": t["name"], "description": t["description"], "input_schema": t["schema"]}
-                for t in tools
-            ],
+            "tools": [anthropic_tool(t) for t in tools],
         }
         data = post(self.url, self.headers, payload)
         blocks = data.get("content", [])
@@ -375,17 +389,7 @@ class OpenAI(Provider):
         payload = {
             "model": self.model,
             "messages": self.messages,
-            "tools": [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": t["name"],
-                        "description": t["description"],
-                        "parameters": t["schema"],
-                    },
-                }
-                for t in tools
-            ],
+            "tools": [openai_tool(t) for t in tools],
         }
         data = post(self.url, self.headers, payload)
         choice = data["choices"][0]["message"]

@@ -50,6 +50,8 @@ def clean(label: str) -> str:
 
 def arm_commands(cfg: argparse.Namespace) -> tuple[str, str]:
     """The full agent command for each side."""
+    if getattr(cfg, "model", None):
+        return f"built-in loop, {cfg.model}", f"built-in loop, {cfg.model}"
     if cfg.before_cmd and cfg.after_cmd:
         return cfg.before_cmd, cfg.after_cmd
     if cfg.agent:
@@ -76,7 +78,9 @@ def outcome(path: Path, task_id: str, label: str) -> dict | None:
     for line in path.read_text().splitlines():
         if line.strip():
             record = json.loads(line)
-            if record["task_id"] == task_id and record["model"] == label:
+            # Each side has its own file. Built-in loop records carry the model's
+            # name, not the side's label, so the task alone identifies them.
+            if record["task_id"] == task_id:
                 return record
     return None
 
@@ -105,6 +109,8 @@ def setup_mismatch(path: Path, new: dict) -> str:
             return f"{key} was {old.get(key)!r}, now {new.get(key)!r}"
     labels = [k for k in new if k not in SETUP_KEYS and k != "tasks"]
     for label in labels:
+        if label.endswith(" toolset") and old.get(label) != new[label]:
+            return f"the toolset for {label[:-8]!r} changed (hash {old.get(label)!r}, now {new[label]!r})"
         if label.endswith(" files") and old.get(label) != new[label]:
             return f"the files for {label[:-6]!r} changed (hash {old.get(label)!r}, now {new[label]!r})"
         if label in old and old[label] != new[label]:
@@ -241,6 +247,9 @@ def main() -> int:
     which = ap.add_mutually_exclusive_group()
     which.add_argument("--agent", help="a preset external agent, e.g. claude-code")
     which.add_argument("--agent-cmd", help="any agent command; --before/--after are appended to it")
+    which.add_argument("--model", metavar="PROVIDER:MODEL",
+                       help="Groundhog's built-in loop with this model, instead of an external agent; "
+                            "the sides differ by --before-toolset/--after-toolset")
     ap.add_argument("--before", default="", help="flags added to the agent command for the current setup")
     ap.add_argument("--after", default="", help="flags added to the agent command for the changed setup")
     ap.add_argument("--before-cmd", help="the whole command for the current setup, instead of --before")
@@ -256,6 +265,10 @@ def main() -> int:
     files.add_argument("--files-policy", choices=("replace", "merge"), default="replace",
                        help="replace (default): remove each task's own copies of the paths first, so the "
                             "sides differ only in the files under test; merge: keep files a side doesn't provide")
+    tools = ap.add_argument_group("built-in loop toolsets (#84)")
+    tools.add_argument("--toolset", metavar="NAME|FILE", help="the toolset both sides use (default: default)")
+    tools.add_argument("--before-toolset", metavar="NAME|FILE", help="the current setup's toolset")
+    tools.add_argument("--after-toolset", metavar="NAME|FILE", help="the changed setup's toolset")
     ap.add_argument("--limit", type=int, default=0,
                     help="use only the first N tasks (0 for all); not random, see --sample")
     ap.add_argument("--sample", type=int, default=0, metavar="N",
@@ -319,11 +332,26 @@ def main() -> int:
     colour = not cfg.no_color and sys.stderr.isatty() and not os.environ.get("NO_COLOR")
     b, d, x = (BOLD, DIM, RESET) if colour else ("", "", "")
 
+    toolsets = {}
+    if cfg.toolset or cfg.before_toolset or cfg.after_toolset:
+        if not cfg.model:
+            ap.error("toolsets are for the built-in loop: pass --model PROVIDER:MODEL")
+        from .toolsets import Toolset, ToolsetError
+        try:
+            toolsets = {"before": Toolset.load(cfg.before_toolset or cfg.toolset),
+                        "after": Toolset.load(cfg.after_toolset or cfg.toolset)}
+        except (OSError, ToolsetError) as exc:
+            ap.error(str(exc))
+    elif cfg.model:
+        from .toolsets import Toolset
+        toolsets = {"before": Toolset.load(None), "after": Toolset.load(None)}
     before_cmd, after_cmd = arm_commands(cfg)
     same_files = not overlays or overlays["before"].hash == overlays["after"].hash
-    if before_cmd == after_cmd and same_files:
+    same_tools = not toolsets or toolsets["before"].hash == toolsets["after"].hash
+    if before_cmd == after_cmd and same_files and same_tools:
         say("the two setups are identical; pass different --before and --after"
-            + (", or --before-files and --after-files that differ" if overlays else ""))
+            + (", or --before-files and --after-files that differ" if overlays else "")
+            + (", or --before-toolset and --after-toolset that differ" if cfg.model else ""))
         return 2
     if cfg.labels:
         parts = [clean(p) for p in cfg.labels.split(",")]
@@ -331,6 +359,8 @@ def main() -> int:
             say("--labels takes two names, e.g. --labels sonnet,haiku")
             return 2
         a, z = parts
+    elif toolsets and not same_tools and before_cmd == after_cmd:
+        a, z = clean(toolsets["before"].name), clean(toolsets["after"].name)
     elif overlays and before_cmd == after_cmd:
         # Only the files differ: name each side after where its files came from.
         a = clean(Path(cfg.before_files).name if Path(cfg.before_files).is_dir() else cfg.before_files)
@@ -377,6 +407,9 @@ def main() -> int:
     if overlays:
         setup[f"{a} files"] = overlays["before"].hash
         setup[f"{z} files"] = overlays["after"].hash
+    if toolsets:
+        setup[f"{a} toolset"] = toolsets["before"].hash
+        setup[f"{z} toolset"] = toolsets["after"].hash
     stale = out / "plan" if cfg.plan else out
     if cfg.fresh and stale.exists():
         import shutil
@@ -415,7 +448,13 @@ def main() -> int:
     else:
         say(f"\n{b}Same {len(tasks)} tasks, two setups{x}")
     say(f"  {a:<{width}}{d}{before_cmd}{x}")
-    say(f"  {z:<{width}}{d}{after_cmd}{x}" + ("" if overlays else "\n"))
+    say(f"  {z:<{width}}{d}{after_cmd}{x}" + ("" if overlays or toolsets else "\n"))
+    if toolsets:
+        for label, side in ((a, "before"), (z, "after")):
+            t = toolsets[side]
+            say(f"  {label:<{width}}{d}toolset {t.name} ({', '.join(sorted(t.names))}), hash {t.hash}{x}")
+        if not overlays:
+            say("")
     if overlays:
         for label, side in ((a, "before"), (z, "after")):
             o = overlays[side]
@@ -432,10 +471,18 @@ def main() -> int:
 
     # run's own warning would land in the per-arm logs; say it once, here.
     from . import sandbox as sandboxing
-    if cfg.sandbox == "off":
+    if cfg.model:
+        pass  # the built-in loop has no shell; the sandbox is for external agents
+    elif cfg.sandbox == "off":
         say(sandboxing.unsandboxed_warning("--sandbox off"))
     elif sandboxing.available() is None and cfg.sandbox == "auto":
         say(sandboxing.unsandboxed_warning("none available on this machine"))
+    toolset_files = {}
+    for label, side in ((a, "before"), (z, "after")):
+        if toolsets:
+            # Written into the results folder, so the run can be re-read exactly.
+            toolset_files[label] = out / f"toolset-{label}.json"
+            toolset_files[label].write_text(json.dumps(toolsets[side].spec, indent=2))
 
     for index, task in enumerate(tasks):
         single = out / "tasks" / f"{task['sha'][:12]}.jsonl"
@@ -445,7 +492,8 @@ def main() -> int:
             with log.open("a") as handle:
                 code = subprocess.run(
                     [*py, "run", str(cfg.repo), "--tasks", str(single), "--out", str(results[label]),
-                     "--models", label, "--agent-cmd", commands[label], *common,
+                     *(["--models", cfg.model, "--toolset", str(toolset_files[label])] if cfg.model
+                       else ["--models", label, "--agent-cmd", commands[label]]), *common,
                      *(["--overlay", str(overlay_dirs[label])] if label in overlay_dirs else [])],
                     stdin=subprocess.DEVNULL, stdout=handle, stderr=handle).returncode
             if code:

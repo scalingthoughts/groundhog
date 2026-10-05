@@ -116,6 +116,26 @@ RISKS = (
 )
 
 
+def mixed_toolsets(records: list[dict]) -> str:
+    """"" when the records share one toolset per model, else the toolsets found.
+
+    Records without a toolset (external agents, and runs before #84) are the
+    default set when they came from the built-in loop.
+    """
+    from .toolsets import Toolset
+    default = Toolset.load(None).hash
+    by_model: dict[str, set[str]] = {}
+    for r in records:
+        if r.get("agent", "builtin") != "builtin":
+            continue
+        by_model.setdefault(r.get("model", ""), set()).add(
+            f"{r.get('toolset') or 'default'} {r.get('toolset_hash') or default}")
+    for found in by_model.values():
+        if len(found) > 1:
+            return ", ".join(sorted(found))
+    return ""
+
+
 def risk_rows(a: list[dict], b: list[dict]) -> list[dict]:
     """Breakage and test edits per side: counts, Wilson intervals, and a paired test."""
     rows = []
@@ -302,6 +322,15 @@ def main() -> int:
     if not a or not b:
         print("one side has no matching records", file=sys.stderr)
         return 2
+
+    # One side, one toolset (#84): pooling attempts made under different tool
+    # names would average two conditions into one and call it a measurement.
+    for path, side in ((cfg.baseline, a), (cfg.current, b)):
+        mixed = mixed_toolsets(side)
+        if mixed:
+            print(f"error: {path} mixes attempts made under different toolsets ({mixed}). "
+                  f"Split them, or pass --model to compare one model's records.", file=sys.stderr)
+            return 2
 
     stamps_a = {r.get("manifest", "") for r in a}
     stamps_b = {r.get("manifest", "") for r in b}

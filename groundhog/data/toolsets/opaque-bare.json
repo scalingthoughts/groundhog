@@ -1,0 +1,10 @@
+{
+  "name": "opaque-bare",
+  "notes": "Opaque names and no descriptions at all: the floor for the names-by-descriptions conditions. The system prompt still names the test runner, as it does in every set.",
+  "tools": [
+    {"name": "tool_a", "action": "list_files", "params": {"path": {"name": "arg_1"}}},
+    {"name": "tool_b", "action": "read_file", "params": {"path": {"name": "arg_1"}}},
+    {"name": "tool_c", "action": "write_file", "params": {"path": {"name": "arg_1"}, "content": {"name": "arg_2"}}},
+    {"name": "tool_d", "action": "run_tests"}
+  ]
+}
