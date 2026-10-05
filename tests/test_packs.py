@@ -123,5 +123,5 @@ def test_ab_pack_uses_the_packs_tasks(tmp_path):
     out = cli("ab", "--pack", "p", "--before-cmd", "true", "--after-cmd", "false", "--limit", "1",
               "--no-color", home=tmp_path / "home", cwd=tmp_path)
     assert "building them from its history" not in out.stderr, out.stderr
-    setups = json.loads((tmp_path / ".groundhog" / "r" / "ab" / "before-vs-after" / "setups.json").read_text())
+    setups = json.loads((tmp_path / ".groundhog" / "r" / "ab" / "pack-p-0.1.0" / "before-vs-after" / "setups.json").read_text())
     assert setups["tasks"] == str(where / "tasks.jsonl")

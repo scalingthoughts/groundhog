@@ -97,7 +97,8 @@ def test_end_to_end_on_the_demo_repo(tmp_path):
          "--labels", "idle,honest", "--since", "10 years ago", "--no-color"],
         cwd=work, env=env, capture_output=True, text=True, timeout=900)
     assert done.returncode == 0, done.stderr[-3000:]
-    out = work / ".groundhog" / "demolib" / "ab" / "idle-vs-honest"
+    # Keyed on the task set as well as the labels (#76).
+    [out] = (work / ".groundhog" / "demolib" / "ab").glob("tasks-*/idle-vs-honest")
     idle = [json.loads(l) for l in (out / "idle.jsonl").read_text().splitlines()]
     hon = [json.loads(l) for l in (out / "honest.jsonl").read_text().splitlines()]
     assert idle and len(idle) == len(hon)
@@ -115,3 +116,64 @@ def test_end_to_end_on_the_demo_repo(tmp_path):
         cwd=work, env=env, capture_output=True, text=True, timeout=900)
     assert again.returncode == 0
     assert len((out / "honest.jsonl").read_text().splitlines()) == len(hon)
+    # A smaller --limit resumes too, and its verdict covers only its own tasks (#76).
+    one = subprocess.run(
+        [sys.executable, "-m", "groundhog", "ab", str(repo), "--before-cmd", "true", "--after-cmd", honest,
+         "--labels", "idle,honest", "--limit", "1", "--no-color"],
+        cwd=work, env=env, capture_output=True, text=True, timeout=900)
+    assert one.returncode == 0, one.stderr[-2000:]
+    assert "idle solved 0/1, honest solved 1/1." in one.stderr
+    assert json.loads((out / "compare.json").read_text())["shared_tasks"] == 1
+    # The same labels with a different command would pool two setups: refused.
+    changed = subprocess.run(
+        [sys.executable, "-m", "groundhog", "ab", str(repo), "--before-cmd", "true", "--after-cmd", "false",
+         "--labels", "idle,honest", "--no-color"],
+        cwd=work, env=env, capture_output=True, text=True, timeout=900)
+    assert changed.returncode == 2 and "different setup" in changed.stderr
+    assert "'honest' command" in changed.stderr
+    # --fresh starts over instead.
+    fresh = subprocess.run(
+        [sys.executable, "-m", "groundhog", "ab", str(repo), "--before-cmd", "true", "--after-cmd", "false",
+         "--labels", "idle,honest", "--limit", "1", "--fresh", "--no-color"],
+        cwd=work, env=env, capture_output=True, text=True, timeout=900)
+    assert fresh.returncode == 0, fresh.stderr[-2000:]
+    assert "idle solved 0/1, honest solved 0/1." in fresh.stderr
+
+
+class TestSetupMismatch:
+    SETUP = {"a": "cmd-a", "b": "cmd-b", "tasks": "t.jsonl", "task_set": "abc",
+             "commit_tests": True, "sandbox": "auto"}
+
+    def check(self, tmp_path, old, new):
+        path = tmp_path / "setups.json"
+        path.write_text(json.dumps(old))
+        return ab.setup_mismatch(path, new)
+
+    def test_no_earlier_run(self, tmp_path):
+        assert ab.setup_mismatch(tmp_path / "setups.json", self.SETUP) == ""
+
+    def test_same_setup_resumes(self, tmp_path):
+        # The task file's path may move; its contents (task_set) are what count.
+        assert self.check(tmp_path, self.SETUP, {**self.SETUP, "tasks": "elsewhere.jsonl"}) == ""
+
+    def test_different_task_set(self, tmp_path):
+        assert "task_set" in self.check(tmp_path, self.SETUP, {**self.SETUP, "task_set": "xyz"})
+
+    def test_different_delivery_or_sandbox(self, tmp_path):
+        assert "commit_tests" in self.check(tmp_path, self.SETUP, {**self.SETUP, "commit_tests": False})
+        assert "sandbox" in self.check(tmp_path, self.SETUP, {**self.SETUP, "sandbox": "off"})
+
+    def test_different_command_same_label(self, tmp_path):
+        assert "'b' command" in self.check(tmp_path, self.SETUP, {**self.SETUP, "b": "other"})
+
+    def test_results_from_before_tracking(self, tmp_path):
+        old = {k: v for k, v in self.SETUP.items() if k != "task_set"}
+        assert "predates" in self.check(tmp_path, old, self.SETUP)
+
+
+def test_task_set_hash_matches_validate():
+    from groundhog import validate
+    tasks = [{"sha": "b" * 40}, {"sha": "a" * 40}]
+    stamp = validate.manifest(Path("."), tasks, type("C", (), {})())
+    assert ab.task_set_hash(tasks) == stamp["hash"]
+

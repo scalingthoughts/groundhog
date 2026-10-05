@@ -81,6 +81,35 @@ def outcome(path: Path, task_id: str, label: str) -> dict | None:
     return None
 
 
+def task_set_hash(tasks: list[dict]) -> str:
+    """The same identity validate records: sha256 of the sorted fix SHAs, 16 hex characters."""
+    import hashlib
+    return hashlib.sha256("\n".join(sorted(t["sha"] for t in tasks)).encode()).hexdigest()[:16]
+
+
+SETUP_KEYS = ("task_set", "commit_tests", "sandbox")
+
+
+def setup_mismatch(path: Path, new: dict) -> str:
+    """Why results already at path can't be pooled with a run of `new`, or "" if they can."""
+    if not path.exists():
+        return ""
+    try:
+        old = json.loads(path.read_text())
+    except json.JSONDecodeError:
+        return f"{path.name} is unreadable"
+    if "task_set" not in old:
+        return "it predates task-set tracking (groundhog < 0.3)"
+    for key in SETUP_KEYS:
+        if old.get(key) != new.get(key):
+            return f"{key} was {old.get(key)!r}, now {new.get(key)!r}"
+    labels = [k for k in new if k not in SETUP_KEYS and k != "tasks"]
+    for label in labels:
+        if label in old and old[label] != new[label]:
+            return f"the {label!r} command was {old[label]!r}, now {new[label]!r}"
+    return ""
+
+
 def mark(record: dict | None, colour: bool) -> str:
     g, r, d, x = (GREEN, RED, DIM, RESET) if colour else ("", "", "", "")
     if record is None:
@@ -116,12 +145,15 @@ def main() -> int:
                           help="leave the tests uncommitted, as before 0.3")
     ap.add_argument("--tasks", type=Path, help="default .groundhog/<repo>/tasks.jsonl")
     packs.add_argument(ap)
-    ap.add_argument("--out-dir", type=Path, help="default .groundhog/<repo>/ab/<before>-vs-<after>/")
+    ap.add_argument("--out-dir", type=Path,
+                    help="default .groundhog/<repo>/ab/<task set>/<before>-vs-<after>/")
+    ap.add_argument("--fresh", action="store_true",
+                    help="discard earlier results for these labels and task set, instead of resuming")
     ap.add_argument("--fail-on-regression", action="store_true",
                     help="exit 1 if the changed setup is clearly worse (for CI)")
     ap.add_argument("--no-color", action="store_true")
     cfg = ap.parse_args()
-    packs.resolve_cli(ap, cfg)
+    pack = packs.resolve_cli(ap, cfg)
 
     import os
     colour = not cfg.no_color and sys.stderr.isatty() and not os.environ.get("NO_COLOR")
@@ -164,14 +196,29 @@ def main() -> int:
             return code or 1
 
     tasks = [json.loads(l) for l in tasks_path.read_text().splitlines() if l.strip()]
+    # Hashed before --limit, so growing --limit resumes into the same results (#76).
+    set_hash = task_set_hash(tasks)
     if cfg.limit:
         tasks = tasks[: cfg.limit]
 
-    out = cfg.out_dir or home / "ab" / f"{a}-vs-{z}"
+    task_set = f"pack-{pack.name}-{pack.version}" if pack else f"tasks-{set_hash}"
+    out = cfg.out_dir or home / "ab" / task_set / f"{a}-vs-{z}"
+    setup = {a: before_cmd, z: after_cmd, "tasks": str(tasks_path), "task_set": set_hash,
+             "commit_tests": cfg.commit_tests, "sandbox": cfg.sandbox}
+    if cfg.fresh and out.exists():
+        import shutil
+        shutil.rmtree(out)
+    problem = setup_mismatch(out / "setups.json", setup)
+    if problem:
+        say(f"{out} holds results from a different setup: {problem}.\n"
+            f"Pooling them would compare different things. Re-run with --fresh to start over, "
+            f"or pass --labels or --out-dir to keep both.")
+        return 2
     (out / "tasks").mkdir(parents=True, exist_ok=True)
     (out / "logs").mkdir(exist_ok=True)
-    (out / "setups.json").write_text(json.dumps(
-        {a: before_cmd, z: after_cmd, "tasks": str(tasks_path), "commit_tests": cfg.commit_tests}, indent=2))
+    (out / "setups.json").write_text(json.dumps(setup, indent=2))
+    selected = out / "selected-tasks.jsonl"
+    selected.write_text("".join(json.dumps(t) + "\n" for t in tasks))
     results = {a: out / f"{a}.jsonl", z: out / f"{z}.jsonl"}
     commands = {a: before_cmd, z: after_cmd}
 
@@ -215,7 +262,10 @@ def main() -> int:
 
     from .compare import flips, load, plain_verdict
     from .stats import mcnemar
-    before_records, after_records = load(results[a]), load(results[z])
+    # Only this run's tasks: an earlier, larger --limit leaves records for others.
+    ids = {t["sha"][:12] for t in tasks}
+    before_records = [r for r in load(results[a]) if r["task_id"] in ids]
+    after_records = [r for r in load(results[z]) if r["task_id"] in ids]
     result = mcnemar(before_records, after_records)
     lost, won = flips(before_records, after_records)
     say(f"\n{b}Verdict{x}")
@@ -223,7 +273,8 @@ def main() -> int:
         say(f"  {line}")
 
     compare_cmd = [*py, "compare", str(results[a]), str(results[z]), "--label-a", a, "--label-b", z,
-                   "--json", str(out / "compare.json"), "--no-color", "--tasks", str(tasks_path)]
+                   "--json", str(out / "compare.json"), "--no-color", "--tasks", str(tasks_path),
+                   "--only-tasks", str(selected)]
     if cfg.fail_on_regression:
         compare_cmd.append("--fail-on-regression")
     detail = subprocess.run(compare_cmd, capture_output=True, text=True)

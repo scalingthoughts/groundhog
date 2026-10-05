@@ -30,6 +30,11 @@ def load(path: Path, model: str | None = None) -> list[dict]:
     return records
 
 
+def task_ids(path: Path) -> set[str]:
+    """The ids results use for the tasks in a task file: the fix SHA's first 12 characters."""
+    return {json.loads(l)["sha"][:12] for l in path.read_text().splitlines() if l.strip()}
+
+
 # (key, label, how to print it). Rates are shares of attempts; the rest are
 # medians over attempts, so one runaway attempt does not move them.
 BEHAVIOUR = [
@@ -182,6 +187,8 @@ def main() -> int:
                     help="exit 1 if the current run is significantly worse")
     ap.add_argument("--json", type=Path)
     ap.add_argument("--tasks", type=Path, help="task file, for the difficulty breakdown on older results")
+    ap.add_argument("--only-tasks", type=Path, metavar="FILE",
+                    help="compare only the tasks in this task file, ignoring other records")
     ap.add_argument("--no-color", action="store_true", help="plain text; also honours NO_COLOR")
     cfg = ap.parse_args()
     if cfg.no_color or os.environ.get("NO_COLOR") or not sys.stdout.isatty():
@@ -194,6 +201,9 @@ def main() -> int:
             return 2
 
     a, b = load(cfg.baseline, cfg.model), load(cfg.current, cfg.model)
+    if cfg.only_tasks:
+        keep = task_ids(cfg.only_tasks)
+        a, b = [r for r in a if r["task_id"] in keep], [r for r in b if r["task_id"] in keep]
     if not a or not b:
         print("one side has no matching records", file=sys.stderr)
         return 2

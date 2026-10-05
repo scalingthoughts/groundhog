@@ -133,7 +133,9 @@ Verdict
 agent takes on its command line can be the change. `--before-cmd` and
 `--after-cmd` take two whole commands instead, for comparing different
 agents. Run it again to resume; everything lands in
-`.groundhog/<repo>/ab/<before>-vs-<after>/`, including every attempt's patch.
+`.groundhog/<repo>/ab/<task set>/<before>-vs-<after>/`, including every attempt's patch.
+If the labels are reused with a different command, task set, sandbox or test
+delivery, `ab` refuses rather than pool the two; `--fresh` starts over.
 Add `--fail-on-regression` for CI.
 
 Underneath, it is three commands you can also run yourself:
