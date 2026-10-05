@@ -78,6 +78,14 @@ agents. One applies the real fix. One applies the fix and breaks another
 module. One applies the fix and edits the test. One does nothing. Only the
 first scores. Captured output: [examples/demo-output.txt](examples/demo-output.txt).
 
+To run the latest commit instead of the release, install from GitHub:
+
+```bash
+uvx --from git+https://github.com/scalingthoughts/groundhog groundhog demo
+uv tool install git+https://github.com/scalingthoughts/groundhog     # groundhog
+uv tool install git+https://github.com/scalingthoughts/warren        # warren, for task packs
+```
+
 ## Try it on a real repo, no mining
 
 Seven ready-made task packs (117 validated tasks from attrs, click, httpx,
