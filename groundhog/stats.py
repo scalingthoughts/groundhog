@@ -456,13 +456,13 @@ def noise(a: list[dict], b: list[dict]) -> Noise:
     """Estimate Noise from two runs over the same tasks."""
     fa, fb = fractions_by_task(a), fractions_by_task(b)
     shared = sorted(set(fa) & set(fb))
+    counts = sorted(n for t in shared for n in (fa[t][1], fb[t][1]))
+    repeats = counts[len(counts) // 2] if counts else 1
     if len(shared) < 2:
-        return Noise(len(shared), 1, 0.0, None, None, 0.0)
+        return Noise(len(shared), repeats, 0.0, None, None, 0.0)
     diffs = [fb[t][0] / fb[t][1] - fa[t][0] / fa[t][1] for t in shared]
     mean = sum(diffs) / len(diffs)
     variance = sum((d - mean) ** 2 for d in diffs) / (len(diffs) - 1)
-    counts = sorted(n for t in shared for n in (fa[t][1], fb[t][1]))
-    repeats = counts[len(counts) // 2]
     before_rate = sum(fa[t][0] / fa[t][1] for t in shared) / len(shared)
     if min(counts) < 2:
         return Noise(len(shared), repeats, variance, None, None, before_rate)

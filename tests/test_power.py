@@ -83,6 +83,11 @@ class TestNoise:
         assert nz.between == 0 and nz.at(5) == pytest.approx(0.2)
 
 
+def test_one_task_still_counts_its_repeats():
+    a = [rec("t0", True) for _ in range(2)]
+    assert stats.noise(a, a).repeats == 2
+
+
 class TestVerdict:
     def verdict(self, a, b):
         lost, won = compare.flips(a, b)
