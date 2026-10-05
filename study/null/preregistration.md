@@ -65,3 +65,19 @@ breakage.
 - If usage limits stop the run partway, it resumes later with the same
   command; the time gap is reported.
 - Whatever the result, it is reported, including a false positive.
+
+## Deviation, 2026-10-05 (written before the restart)
+
+The first launch (04:15 UTC, from the shared working tree at `bd66f50`) ran
+`python3 -m groundhog` from a checkout that two sessions were editing. Within
+about 30 minutes the code running each attempt had picked up uncommitted and
+newly pulled changes (#84 toolsets, #78 behaviour metrics). Grading, the
+sandbox, test-tamper checks and the agent command did not change, but the
+harness was no longer the pre-registered one, so the run was stopped at 37
+attempts (36 solved, $9.70 API-equivalent) and three in-flight agents were
+killed before they reported.
+
+Those 37 attempts are kept in `study/null/aborted/` and reported, but not
+pooled with the restart. The restart runs the same script, unchanged, from a
+separate git worktree pinned at `bd66f50`, so nothing can change under it.
+Everything above this section stands as written.

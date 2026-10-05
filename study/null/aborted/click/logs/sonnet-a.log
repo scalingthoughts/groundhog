@@ -1,0 +1,11 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Fix race condition on `KeyboardInt              PASS   146.0s  
+sonnet-a                         r2 [1/1] Fix race condition on `KeyboardInt              PASS    90.5s  
+sonnet-a                         r3 [1/1] Fix race condition on `KeyboardInt              PASS   123.7s  
+sonnet-a                         r4 [1/1] Fix race condition on `KeyboardInt              PASS    93.8s  
+sonnet-a                         r5 [1/1] Fix race condition on `KeyboardInt              PASS   105.6s  
+                                 -> 5/5
+
+5 attempts -> study/null/click/sonnet-a.jsonl

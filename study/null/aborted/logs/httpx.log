@@ -1,0 +1,7 @@
+
+Same 8 tasks, two setups
+  sonnet-a  env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch
+  sonnet-b  env GROUNDHOG_ARM=b env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch
+
+  [1/8] Handle empty zstd responses (#3412)           sonnet-a solved  sonnet-b solved
+  [2/8] add socks5h proxy support (#3178)             sonnet-a solved  sonnet-b solved

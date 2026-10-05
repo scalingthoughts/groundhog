@@ -1,0 +1,19 @@
+diff --git a/src/jinja2/filters.py b/src/jinja2/filters.py
+index acd1197..6bf23f8 100644
+--- a/src/jinja2/filters.py
++++ b/src/jinja2/filters.py
+@@ -651,10 +651,13 @@ def sync_do_first(
+ async def do_first(
+     environment: "Environment", seq: "t.Union[t.AsyncIterable[V], t.Iterable[V]]"
+ ) -> "t.Union[V, Undefined]":
++    aiter = auto_aiter(seq)
+     try:
+-        return await auto_aiter(seq).__anext__()
++        return await aiter.__anext__()
+     except StopAsyncIteration:
+         return environment.undefined("No first item, sequence was empty.")
++    finally:
++        await aiter.aclose()
+ 
+ 
+ @pass_environment

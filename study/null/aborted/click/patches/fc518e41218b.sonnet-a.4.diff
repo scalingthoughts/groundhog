@@ -1,0 +1,72 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index de129ec..1359032 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -956,6 +956,18 @@ class Context:
+         return self._parameter_source.get(name)
+ 
+ 
++def _standalone_exit(code: int | None) -> t.NoReturn:
++    """Call ``sys.exit(code)``, retrying if a ``KeyboardInterrupt`` interrupts
++    the exit itself. The exit code was already decided, so a late interrupt
++    must not prevent it from taking effect.
++    """
++    while True:
++        try:
++            sys.exit(code)
++        except KeyboardInterrupt:
++            continue
++
++
+ class Command:
+     """Commands are the basic building block of command line interfaces in
+     Click.  A basic command handles command line parsing and might dispatch
+@@ -1561,23 +1573,29 @@ class Command:
+                     # by its truthiness/falsiness
+                     ctx.exit()
+             except (EOFError, KeyboardInterrupt) as e:
+-                echo(file=sys.stderr)
++                try:
++                    echo(file=sys.stderr)
++                except KeyboardInterrupt:
++                    pass
+                 raise Abort() from e
+             except ClickException as e:
+                 if not standalone_mode:
+                     raise
+-                e.show()
+-                sys.exit(e.exit_code)
++                try:
++                    e.show()
++                except KeyboardInterrupt:
++                    pass
++                _standalone_exit(e.exit_code)
+             except OSError as e:
+                 if e.errno == errno.EPIPE:
+                     sys.stdout = t.cast(t.TextIO, _PacifyFlushWrapper(sys.stdout))
+                     sys.stderr = t.cast(t.TextIO, _PacifyFlushWrapper(sys.stderr))
+-                    sys.exit(1)
++                    _standalone_exit(1)
+                 else:
+                     raise
+         except Exit as e:
+             if standalone_mode:
+-                sys.exit(e.exit_code)
++                _standalone_exit(e.exit_code)
+             else:
+                 # in non-standalone mode, return the exit code
+                 # note that this is only reached if `self.invoke` above raises
+@@ -1591,8 +1609,11 @@ class Command:
+         except Abort:
+             if not standalone_mode:
+                 raise
+-            echo(_("Aborted!"), file=sys.stderr)
+-            sys.exit(1)
++            try:
++                echo(_("Aborted!"), file=sys.stderr)
++            except KeyboardInterrupt:
++                pass
++            _standalone_exit(1)
+ 
+     def _main_shell_completion(
+         self,

@@ -1,0 +1,18 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Fix race condition on `KeyboardInt              PASS   105.7s  
+sonnet-b                         r2 [1/1] Fix race condition on `KeyboardInt              PASS   130.5s  
+sonnet-b                         r3 [1/1] Fix race condition on `KeyboardInt              PASS   146.2s  
+sonnet-b                         r4 [1/1] Fix race condition on `KeyboardInt              PASS   122.4s  
+sonnet-b                         r5 [1/1] Fix race condition on `KeyboardInt              PASS    84.8s  
+                                 -> 5/5
+
+5 attempts -> study/null/click/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Fix `copy`, `deepcopy` and `pickle              PASS    39.8s  
+sonnet-b                         r2 [1/1] Fix `copy`, `deepcopy` and `pickle              PASS    45.3s  
+sonnet-b                         r3 [1/1] Fix `copy`, `deepcopy` and `pickle              PASS    94.4s  
+sonnet-b                         r4 [1/1] Fix `copy`, `deepcopy` and `pickle            

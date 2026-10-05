@@ -1,0 +1,127 @@
+diff --git a/httpx/_config.py b/httpx/_config.py
+index 2c9634a..a32c2a4 100644
+--- a/httpx/_config.py
++++ b/httpx/_config.py
+@@ -6,8 +6,6 @@ import sys
+ import typing
+ import warnings
+ 
+-import certifi
+-
+ from ._models import Headers
+ from ._types import HeaderTypes, TimeoutTypes
+ from ._urls import URL
+@@ -100,6 +98,8 @@ class SSLContext(ssl.SSLContext):
+             self.verify_flags |= ssl.VERIFY_X509_STRICT
+ 
+         # Default to `certifi` for certificiate verification.
++        import certifi
++
+         self.load_verify_locations(cafile=certifi.where())
+ 
+         # OpenSSL keylog file support.
+diff --git a/httpx/_transports/default.py b/httpx/_transports/default.py
+index a1978c5..49f0de4 100644
+--- a/httpx/_transports/default.py
++++ b/httpx/_transports/default.py
+@@ -31,8 +31,6 @@ import ssl
+ import typing
+ from types import TracebackType
+ 
+-import httpcore
+-
+ from .._config import DEFAULT_LIMITS, Limits, Proxy, SSLContext, create_ssl_context
+ from .._exceptions import (
+     ConnectError,
+@@ -69,12 +67,14 @@ __all__ = ["AsyncHTTPTransport", "HTTPTransport"]
+ 
+ @contextlib.contextmanager
+ def map_httpcore_exceptions() -> typing.Iterator[None]:
++    import httpcore
++
+     try:
+         yield
+     except Exception as exc:
+         mapped_exc = None
+ 
+-        for from_exc, to_exc in HTTPCORE_EXC_MAP.items():
++        for from_exc, to_exc in _httpcore_exc_map(httpcore).items():
+             if not isinstance(exc, from_exc):
+                 continue
+             # We want to map to the most specific exception we can find.
+@@ -90,22 +90,23 @@ def map_httpcore_exceptions() -> typing.Iterator[None]:
+         raise mapped_exc(message) from exc
+ 
+ 
+-HTTPCORE_EXC_MAP = {
+-    httpcore.TimeoutException: TimeoutException,
+-    httpcore.ConnectTimeout: ConnectTimeout,
+-    httpcore.ReadTimeout: ReadTimeout,
+-    httpcore.WriteTimeout: WriteTimeout,
+-    httpcore.PoolTimeout: PoolTimeout,
+-    httpcore.NetworkError: NetworkError,
+-    httpcore.ConnectError: ConnectError,
+-    httpcore.ReadError: ReadError,
+-    httpcore.WriteError: WriteError,
+-    httpcore.ProxyError: ProxyError,
+-    httpcore.UnsupportedProtocol: UnsupportedProtocol,
+-    httpcore.ProtocolError: ProtocolError,
+-    httpcore.LocalProtocolError: LocalProtocolError,
+-    httpcore.RemoteProtocolError: RemoteProtocolError,
+-}
++def _httpcore_exc_map(httpcore: typing.Any) -> dict[type[Exception], type[Exception]]:
++    return {
++        httpcore.TimeoutException: TimeoutException,
++        httpcore.ConnectTimeout: ConnectTimeout,
++        httpcore.ReadTimeout: ReadTimeout,
++        httpcore.WriteTimeout: WriteTimeout,
++        httpcore.PoolTimeout: PoolTimeout,
++        httpcore.NetworkError: NetworkError,
++        httpcore.ConnectError: ConnectError,
++        httpcore.ReadError: ReadError,
++        httpcore.WriteError: WriteError,
++        httpcore.ProxyError: ProxyError,
++        httpcore.UnsupportedProtocol: UnsupportedProtocol,
++        httpcore.ProtocolError: ProtocolError,
++        httpcore.LocalProtocolError: LocalProtocolError,
++        httpcore.RemoteProtocolError: RemoteProtocolError,
++    }
+ 
+ 
+ class ResponseStream(SyncByteStream):
+@@ -138,6 +139,8 @@ class HTTPTransport(BaseTransport):
+         verify: typing.Any = None,
+         cert: typing.Any = None,
+     ) -> None:
++        import httpcore
++
+         proxy = Proxy(url=proxy) if isinstance(proxy, (str, URL)) else proxy
+         if verify is not None or cert is not None:  # pragma: nocover
+             # Deprecated...
+@@ -226,6 +229,8 @@ class HTTPTransport(BaseTransport):
+     ) -> Response:
+         assert isinstance(request.stream, SyncByteStream)
+ 
++        import httpcore
++
+         req = httpcore.Request(
+             method=request.method,
+             url=httpcore.URL(
+@@ -284,6 +289,8 @@ class AsyncHTTPTransport(AsyncBaseTransport):
+         verify: typing.Any = None,
+         cert: typing.Any = None,
+     ) -> None:
++        import httpcore
++
+         proxy = Proxy(url=proxy) if isinstance(proxy, (str, URL)) else proxy
+         if verify is not None or cert is not None:  # pragma: nocover
+             # Deprecated...
+@@ -372,6 +379,8 @@ class AsyncHTTPTransport(AsyncBaseTransport):
+     ) -> Response:
+         assert isinstance(request.stream, AsyncByteStream)
+ 
++        import httpcore
++
+         req = httpcore.Request(
+             method=request.method,
+             url=httpcore.URL(

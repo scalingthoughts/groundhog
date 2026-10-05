@@ -1,0 +1,22 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Handle empty zstd responses (#3412              PASS    34.6s  
+sonnet-b                         r2 [1/1] Handle empty zstd responses (#3412              PASS    32.2s  
+sonnet-b                         r3 [1/1] Handle empty zstd responses (#3412              PASS    26.8s  
+sonnet-b                         r4 [1/1] Handle empty zstd responses (#3412              PASS    29.5s  
+sonnet-b                         r5 [1/1] Handle empty zstd responses (#3412              PASS    32.1s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] add socks5h proxy support (#3178)               PASS    38.1s  
+sonnet-b                         r2 [1/1] add socks5h proxy support (#3178)               PASS    49.0s  
+sonnet-b                         r3 [1/1] add socks5h proxy support (#3178)               PASS    86.6s  
+sonnet-b                         r4 [1/1] add socks5h proxy support (#3178)               PASS    43.5s  
+sonnet-b                         r5 [1/1] add socks5h proxy support (#3178)               PASS    77.2s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-b.jsonl

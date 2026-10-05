@@ -1,0 +1,28 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Handle empty zstd responses (#3412              PASS    24.0s  
+sonnet-a                         r2 [1/1] Handle empty zstd responses (#3412              PASS    28.9s  
+sonnet-a                         r3 [1/1] Handle empty zstd responses (#3412              PASS    28.1s  
+sonnet-a                         r4 [1/1] Handle empty zstd responses (#3412              PASS    22.6s  
+sonnet-a                         r5 [1/1] Handle empty zstd responses (#3412              PASS    23.1s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] add socks5h proxy support (#3178)               PASS    96.4s  
+sonnet-a                         r2 [1/1] add socks5h proxy support (#3178)               PASS   152.0s  
+sonnet-a                         r3 [1/1] add socks5h proxy support (#3178)               PASS    52.3s  
+sonnet-a                         r4 [1/1] add socks5h proxy support (#3178)               PASS    91.0s  
+sonnet-a                         r5 [1/1] add socks5h proxy support (#3178)               PASS    48.9s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] made dependencies on certifi and h              PASS   115.7s  
+sonnet-a                         r2 [1/1] made dependencies on certifi and h              PASS   177.9s  
+sonnet-a                         r3 [1/1] made dependencies on certifi and h            
