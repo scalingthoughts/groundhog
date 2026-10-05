@@ -69,3 +69,35 @@ def locate(spec: str, home: Path | None = None) -> Pack:
     if not manifest.get("source_repos"):
         raise PackError(f"{name} {version} names no source repository")
     return Pack(name, version, tasks, manifest)
+
+
+def add_argument(ap) -> None:
+    ap.add_argument("--pack", metavar="NAME[@VERSION]",
+                    help="use a task pack installed with `warren install`; the repo defaults to its source")
+
+
+def resolve_cli(ap, cfg) -> Pack | None:
+    """Shared by run, ab and bench: apply --pack, then make cfg.repo a local repository."""
+    import argparse
+    import sys
+    from .repos import repo_arg
+
+    pack = None
+    if getattr(cfg, "pack", None):
+        if getattr(cfg, "tasks", None) not in (None, ap.get_default("tasks")):
+            ap.error("--pack and --tasks are alternatives; pass one")
+        try:
+            pack = locate(cfg.pack)
+        except PackError as exc:
+            ap.exit(2, f"error: {exc}\n")
+        cfg.tasks = pack.tasks
+        cfg.repo = cfg.repo or pack.repo_url
+        print(f"pack {pack.name} {pack.version}: {pack.manifest.get('task_count')} tasks "
+              f"from {pack.repo_url}", file=sys.stderr)
+    if cfg.repo is None:
+        ap.error("the repo is required unless --pack names it")
+    try:
+        cfg.repo = repo_arg(cfg.repo)
+    except argparse.ArgumentTypeError as exc:
+        ap.error(str(exc))
+    return pack

@@ -78,6 +78,23 @@ agents. One applies the real fix. One applies the fix and breaks another
 module. One applies the fix and edits the test. One does nothing. Only the
 first scores. Captured output: [examples/demo-output.txt](examples/demo-output.txt).
 
+## Try it on a real repo, no mining
+
+Seven ready-made task packs (117 validated tasks from attrs, click, httpx,
+jinja, marshmallow, rich and werkzeug) skip the slow part, turning history
+into tasks:
+
+```bash
+uv tool install groundhog-eval && uv tool install warren-pack
+warren install attrs-pack                          # 15 tasks, hash-checked
+groundhog ab --pack attrs-pack --agent claude-code \
+    --before "--model claude-sonnet-5" --after "--model claude-haiku-4-5"
+```
+
+The repository comes from the pack. Each pack carries the record of how its
+tasks were validated; `warren list` shows the rest. When you want your own
+code instead, point the same command at your repo, as below.
+
 ## Check a change to your agent
 
 ```bash
@@ -291,8 +308,9 @@ warren install attrs-pack
 groundhog run --pack attrs-pack --agent claude-code     # the repo comes from the pack
 ```
 
-`--pack NAME@VERSION` pins a version. Groundhog checks the task file against
-the pack's hash again before running.
+`run`, `ab` and `bench` all take `--pack`; `--pack NAME@VERSION` pins a
+version. Groundhog checks the task file against the pack's hash again before
+running.
 
 ## One run is also a leaderboard
 

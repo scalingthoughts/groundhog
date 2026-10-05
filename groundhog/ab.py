@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from .bench import count, step
-from .repos import repo_arg
+from . import packs
 
 BOLD, DIM, GREEN, RED, RESET = "\033[1m", "\033[2m", "\033[32m", "\033[31m", "\033[0m"
 
@@ -90,7 +90,7 @@ def mark(record: dict | None, colour: bool) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("repo", type=repo_arg, help="path or URL")
+    ap.add_argument("repo", nargs="?", help="path or URL (optional with --pack)")
     which = ap.add_mutually_exclusive_group()
     which.add_argument("--agent", help="a preset external agent, e.g. claude-code")
     which.add_argument("--agent-cmd", help="any agent command; --before/--after are appended to it")
@@ -115,11 +115,13 @@ def main() -> int:
     delivery.add_argument("--uncommitted-tests", dest="commit_tests", action="store_false",
                           help="leave the tests uncommitted, as before 0.3")
     ap.add_argument("--tasks", type=Path, help="default .groundhog/<repo>/tasks.jsonl")
+    packs.add_argument(ap)
     ap.add_argument("--out-dir", type=Path, help="default .groundhog/<repo>/ab/<before>-vs-<after>/")
     ap.add_argument("--fail-on-regression", action="store_true",
                     help="exit 1 if the changed setup is clearly worse (for CI)")
     ap.add_argument("--no-color", action="store_true")
     cfg = ap.parse_args()
+    packs.resolve_cli(ap, cfg)
 
     import os
     colour = not cfg.no_color and sys.stderr.isatty() and not os.environ.get("NO_COLOR")

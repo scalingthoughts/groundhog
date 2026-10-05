@@ -21,7 +21,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from .repos import repo_arg
+from . import packs
 
 BOLD, DIM, CYAN, RED, RESET = "\033[1m", "\033[2m", "\033[36m", "\033[31m", "\033[0m"
 
@@ -86,7 +86,7 @@ def suggest_models() -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("repo", type=repo_arg, help="path or URL")
+    ap.add_argument("repo", nargs="?", help="path or URL (optional with --pack)")
     ap.add_argument("--models", help="comma separated provider:model list")
     ap.add_argument("--agent", help="a preset external agent (see `groundhog run --list-agents`)")
     ap.add_argument("--agent-cmd", help="any external agent command")
@@ -112,8 +112,10 @@ def main() -> int:
     ap.add_argument("--fresh", action="store_true", help="mine and validate again, discard results")
     ap.add_argument("--uncommitted-tests", action="store_true",
                     help="leave the task's tests uncommitted, as before 0.3 (#59)")
+    packs.add_argument(ap)
     ap.add_argument("--no-color", action="store_true")
     cfg = ap.parse_args()
+    pack = packs.resolve_cli(ap, cfg)
 
     colour = not cfg.no_color and sys.stderr.isatty()
     b, d, r = (BOLD, DIM, RESET) if colour else ("", "", "")
@@ -123,15 +125,25 @@ def main() -> int:
         return 2
 
     out = cfg.out_dir or Path(".groundhog") / cfg.repo.name
+    if pack:
+        # Kept apart from tasks mined here, which share the repo's directory.
+        out = cfg.out_dir or out / f"pack-{pack.name}-{pack.version}"
     out.mkdir(parents=True, exist_ok=True)
     candidates, tasks, results = out / "candidates.jsonl", out / "tasks.jsonl", out / "results.jsonl"
+    if pack:
+        tasks = pack.tasks
     py = [sys.executable, "-m", "groundhog"]
 
     if cfg.fresh:
-        for path in (candidates, tasks, results):
+        # Never the pack's own task file: --fresh rebuilds what bench mined.
+        for path in (candidates, results) if pack else (candidates, tasks, results):
             path.unlink(missing_ok=True)
 
-    if tasks.exists() and count(tasks):
+    if pack:
+        say(f"{d}using pack {pack.name} {pack.version} ({count(tasks)} tasks, validated by "
+            f"groundhog {pack.manifest.get('validation', {}).get('groundhog_version', '?')}); "
+            f"no mining needed{r}")
+    elif tasks.exists() and count(tasks):
         say(f"{d}task set {tasks} already exists ({count(tasks)} tasks); --fresh to rebuild{r}")
     else:
         code = step("1. Mine commits that changed source and tests together",

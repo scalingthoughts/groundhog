@@ -26,7 +26,7 @@ from .agents import AgentMissing, build_prompt, describe_presets, preset, run_ex
 from .environment import DetectionFailed, cache_root, detect, ensure
 from . import sandbox as sandboxing
 from .models import ProviderError, Usage, connect, price_of
-from .repos import repo_arg
+from . import packs
 from .validate import (git, grade, link_node_modules, passing, results_for, run, source_roots,
                        tail, verbose_form, wrap)
 
@@ -698,8 +698,7 @@ def main() -> int:
     ap.add_argument("--list-providers", action="store_true",
                     help="print every provider prefix with its endpoint and key variable")
     ap.add_argument("--tasks", type=Path, default=Path("tasks/validated.jsonl"))
-    ap.add_argument("--pack", metavar="NAME[@VERSION]",
-                    help="run a task pack installed with `warren install`; the repo defaults to its source")
+    packs.add_argument(ap)
     ap.add_argument("--out", type=Path, default=Path("results/results.jsonl"))
     ap.add_argument("--venv", type=Path, help="virtualenv to run tests inside (auto-built if omitted)")
     ap.add_argument("--no-auto-env", action="store_true")
@@ -758,25 +757,8 @@ def main() -> int:
         return 0
     cfg = ap.parse_args()
 
-    if cfg.pack:
-        from .packs import PackError, locate
-        if cfg.tasks != ap.get_default("tasks"):
-            ap.error("--pack and --tasks are alternatives; pass one")
-        try:
-            pack = locate(cfg.pack)
-        except PackError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 2
-        cfg.tasks = pack.tasks
-        cfg.repo = cfg.repo or pack.repo_url
-        print(f"pack {pack.name} {pack.version}: {pack.manifest.get('task_count')} tasks "
-              f"from {pack.repo_url}", file=sys.stderr)
-    if cfg.repo is None:
-        ap.error("the repo is required unless --pack names it")
-    try:
-        cfg.repo = repo_arg(cfg.repo)
-    except argparse.ArgumentTypeError as exc:
-        ap.error(str(exc))
+    from .packs import resolve_cli
+    resolve_cli(ap, cfg)
 
     if cfg.agent:
         try:

@@ -90,3 +90,38 @@ def test_cli_pack_supplies_tasks_and_repo(tmp_path):
               home=tmp_path / "home")
     assert "pack p 0.1.0: 1 tasks from" in out.stderr, out.stderr
     assert "no task file" not in out.stderr
+
+
+def local_pack(tmp_path):
+    repo = tmp_path / "r"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    where = install(tmp_path / "home", "p", "0.1.0", url=str(repo))
+    return repo, where
+
+
+def cli(cmd, *args, home: Path, cwd: Path):
+    import os
+    return subprocess.run([sys.executable, "-m", "groundhog", cmd, *args], cwd=cwd, capture_output=True,
+                          text=True, env={**os.environ, "WARREN_HOME": str(home),
+                                          "PYTHONPATH": str(ROOT)}, timeout=300)
+
+
+def test_bench_pack_skips_mining_and_keeps_the_pack(tmp_path):
+    _, where = local_pack(tmp_path)
+    before = (where / "tasks.jsonl").read_bytes()
+    out = cli("bench", "--pack", "p", "--agent-cmd", "true", "--limit", "1", "--no-auto-env", "--fresh",
+              "--no-color", home=tmp_path / "home", cwd=tmp_path)
+    assert "using pack p 0.1.0" in out.stderr, out.stderr
+    assert "Mine commits" not in out.stderr
+    assert (where / "tasks.jsonl").read_bytes() == before, "--fresh must not touch the pack"
+    assert (tmp_path / ".groundhog" / "r" / "pack-p-0.1.0").is_dir()
+
+
+def test_ab_pack_uses_the_packs_tasks(tmp_path):
+    _, where = local_pack(tmp_path)
+    out = cli("ab", "--pack", "p", "--before-cmd", "true", "--after-cmd", "false", "--limit", "1",
+              "--no-color", home=tmp_path / "home", cwd=tmp_path)
+    assert "building them from its history" not in out.stderr, out.stderr
+    setups = json.loads((tmp_path / ".groundhog" / "r" / "ab" / "before-vs-after" / "setups.json").read_text())
+    assert setups["tasks"] == str(where / "tasks.jsonl")
