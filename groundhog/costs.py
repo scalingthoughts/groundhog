@@ -11,6 +11,7 @@ tokens, and other agents may report nothing.
 
 from __future__ import annotations
 
+import math
 import statistics
 from dataclasses import dataclass
 
@@ -58,7 +59,8 @@ def summarise(records: list[dict]) -> ArmCost:
         solved=sum(1 for r in records if r.get("solved")),
         priced=len(known),
         # Partial coverage would understate the total, so it is unknown rather than low.
-        total_usd=sum(known) if records and len(known) == len(records) else None,
+        # fsum: the same total on every Python (3.12's sum() compensates, 3.10's does not).
+        total_usd=math.fsum(known) if records and len(known) == len(records) else None,
         median_seconds=statistics.median(seconds) if seconds else None,
         p90_seconds=_quantile(seconds, 0.9),
         input_tokens=sum(int(r.get("input_tokens") or 0) for r in tokens) if tokens else None,

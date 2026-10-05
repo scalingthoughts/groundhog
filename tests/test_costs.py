@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sys
+
+import pytest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -20,7 +22,7 @@ def rec(task, solved, cost=None, seconds=60.0, tokens=(0, 0)):
 def test_summary_per_arm():
     arm = costs.summarise([rec("a", True, 0.30, 10, (1000, 100)), rec("b", True, 0.10, 20),
                            rec("c", False, 0.20, 300)])
-    assert arm.total_usd == 0.6 and arm.per_solve == 0.3
+    assert arm.total_usd == pytest.approx(0.6) and arm.per_solve == pytest.approx(0.3)
     assert arm.median_seconds == 20 and arm.p90_seconds == 300
     assert (arm.input_tokens, arm.output_tokens) == (1000, 100)
 
