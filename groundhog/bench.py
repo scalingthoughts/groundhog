@@ -84,6 +84,22 @@ def suggest_models() -> str:
     return "\n".join(lines)
 
 
+def forwarded(cfg) -> list[str]:
+    """run options bench takes only to pass along (#60)."""
+    flags: list[str] = []
+    for path in cfg.sandbox_deny:
+        flags += ["--sandbox-deny", str(path)]
+    if cfg.agent_timeout is not None:
+        flags += ["--agent-timeout", str(cfg.agent_timeout)]
+    if cfg.sample:
+        flags += ["--sample", str(cfg.sample), "--seed", str(cfg.seed)]
+    if cfg.system_prompt:
+        flags += ["--system-prompt", str(cfg.system_prompt)]
+    if cfg.no_patches:
+        flags.append("--no-patches")
+    return flags
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("repo", nargs="?", help="path or URL (optional with --pack)")
@@ -110,6 +126,15 @@ def main() -> int:
                     help="do not detect or build an environment (with --test-cmd)")
     ap.add_argument("--out-dir", type=Path, help="default .groundhog/<repo name>/")
     ap.add_argument("--fresh", action="store_true", help="mine and validate again, discard results")
+    ap.add_argument("--sandbox-deny", type=Path, action="append", default=[], metavar="PATH",
+                    help="another path the agent must not read, e.g. a second clone; repeatable")
+    ap.add_argument("--agent-timeout", type=int, help="seconds an external agent may run per task")
+    ap.add_argument("--sample", type=int, default=0, metavar="N",
+                    help="a reproducible random subset of N tasks (see --seed)")
+    ap.add_argument("--seed", type=int, default=0, help="seed for --sample")
+    ap.add_argument("--system-prompt", type=Path, metavar="FILE",
+                    help="replace the built-in loop's system prompt")
+    ap.add_argument("--no-patches", action="store_true", help="do not save each attempt's diff")
     ap.add_argument("--uncommitted-tests", action="store_true",
                     help="leave the task's tests uncommitted, as before 0.3 (#59)")
     packs.add_argument(ap)
@@ -178,6 +203,7 @@ def main() -> int:
         run_cmd += ["--max-spend", str(cfg.max_spend)]
     if cfg.uncommitted_tests:
         run_cmd.append("--uncommitted-tests")
+    run_cmd += forwarded(cfg)
     run_cmd += env_flags(cfg)
     if results.exists() and count(results):
         run_cmd.append("--resume")

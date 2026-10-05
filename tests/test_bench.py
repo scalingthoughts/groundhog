@@ -103,3 +103,38 @@ def test_report_step_forwards_no_color(monkeypatch, tmp_path):
     bench.main()
     report = next(cmd for cmd in seen if "report" in cmd)
     assert "--no-color" in report
+
+
+def _bench_run_cmd(monkeypatch, tmp_path, *extra):
+    from groundhog import bench
+    seen = []
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setattr(bench, "step", lambda title, cmd, colour: seen.append(cmd) or 0)
+    monkeypatch.setattr(bench, "count", lambda path: 1)
+    monkeypatch.setattr(bench.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(sys, "argv", ["bench", str(tmp_path), "--out-dir", str(tmp_path / "out"),
+                                      "--no-color", *extra])
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "tasks.jsonl").write_text("{}\n")
+    bench.main()
+    return next(cmd for cmd in seen if "run" in cmd)
+
+
+def test_run_options_are_forwarded_for_external_agents(monkeypatch, tmp_path):
+    # #60: bench used to drop these, so the one-command path couldn't use them.
+    run = _bench_run_cmd(monkeypatch, tmp_path, "--agent-cmd", "true",
+                         "--sandbox-deny", "/a", "--sandbox-deny", "/b", "--agent-timeout", "0",
+                         "--sample", "5", "--seed", "7", "--no-patches", "--uncommitted-tests")
+    joined = " ".join(run)
+    assert "--sandbox-deny /a --sandbox-deny /b" in joined
+    assert "--agent-timeout 0" in joined, "an explicit zero must still be forwarded"
+    assert "--sample 5 --seed 7" in joined
+    assert "--no-patches" in run and "--uncommitted-tests" in run
+
+
+def test_system_prompt_is_forwarded_for_the_builtin_loop(monkeypatch, tmp_path):
+    prompt = tmp_path / "p.txt"
+    prompt.write_text("be terse")
+    run = _bench_run_cmd(monkeypatch, tmp_path, "--models", "ollama:x", "--system-prompt", str(prompt))
+    assert run[run.index("--system-prompt") + 1] == str(prompt)
+    assert "--sample" not in run and "--agent-timeout" not in run and "--no-patches" not in run
