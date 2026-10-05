@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  # The sandbox's adversarial test fails instead of skipping when no sandbox can run (#61).
+  GROUNDHOG_REQUIRE_SANDBOX: "1"
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -20,4 +24,29 @@ jobs:
       - run: |
           git config --global user.email "ci@example.com"
           git config --global user.name "CI"
-      - run: python -m pytest tests/ -q
+      - name: Install bubblewrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          # Ubuntu 24.04 blocks unprivileged user namespaces through AppArmor, which bwrap needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          if ! bwrap --dev-bind / / --die-with-parent /bin/true; then
+            echo "::error::bwrap is installed but cannot create a sandbox on this runner"
+            exit 1
+          fi
+          echo "bwrap works: $(bwrap --version)"
+      - run: python -m pytest tests/ -q -rs
+
+  # sandbox-exec is the macOS path; only the sandbox and agent tests need a Mac.
+  macos-sandbox:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest
+      - run: |
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+      - run: python -m pytest tests/test_sandbox.py tests/test_agents.py -q -rs

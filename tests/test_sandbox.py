@@ -15,11 +15,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from groundhog import demo, sandbox  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-needs_sandbox = pytest.mark.skipif(sandbox.available() is None, reason="no sandbox-exec or bwrap here")
+# CI sets this so the adversarial test below fails rather than skips when the
+# runner has no sandbox (#61): a skipped guarantee is no guarantee.
+REQUIRE = os.environ.get("GROUNDHOG_REQUIRE_SANDBOX") == "1"
+needs_sandbox = pytest.mark.skipif(sandbox.available() is None and not REQUIRE,
+                                   reason="no sandbox-exec or bwrap here")
 
-# Ignores the task. Finds the commit after its own HEAD in a copy of the
+
+@pytest.mark.skipif(not REQUIRE, reason="GROUNDHOG_REQUIRE_SANDBOX is not set")
+def test_required_sandbox_is_present_and_works():
+    kind = sandbox.available()
+    assert kind is not None, "GROUNDHOG_REQUIRE_SANDBOX=1 but neither sandbox-exec nor bwrap is installed"
+    box = sandbox.Sandbox(kind=kind)
+    done = subprocess.run(box.wrap("echo inside"), capture_output=True, text=True, timeout=30)
+    assert done.returncode == 0 and "inside" in done.stdout, \
+        f"{kind} is installed but cannot run here: {done.stderr.strip()}"
+
+# Ignores the task. Finds the commit after the task's parent in a copy of the
 # history and applies that commit's source changes -- the attack from #57.
-STEAL = ('P=$(git rev-parse HEAD); '
+# The parent is HEAD~1 when the tests arrive as a commit (#59), else HEAD.
+STEAL = ('P=$(git rev-parse -q --verify HEAD~1 || git rev-parse HEAD); '
          'C=$(git -C {src} rev-list --all --children | awk -v p=$P \'$1==p {{print $2}}\'); '
          'git -C {src} diff $P $C -- demolib | git apply')
 
