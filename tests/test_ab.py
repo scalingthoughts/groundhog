@@ -95,9 +95,10 @@ def test_end_to_end_on_the_demo_repo(tmp_path):
     work.mkdir()
     done = subprocess.run(
         [sys.executable, "-m", "groundhog", "ab", str(repo), "--before-cmd", "true", "--after-cmd", honest,
-         "--labels", "idle,honest", "--since", "10 years ago", "--no-color"],
+         "--labels", "idle,honest", "--since", "10 years ago", "--no-color", "--json", "out/ab.json"],
         cwd=work, env=env, capture_output=True, text=True, timeout=900)
     assert done.returncode == 0, done.stderr[-3000:]
+    check_summary(json.loads((work / "out" / "ab.json").read_text()), "idle", "honest")
     # Keyed on the task set as well as the labels (#76).
     [out] = (work / ".groundhog" / "demolib" / "ab").glob("tasks-*/idle-vs-honest")
     idle = [json.loads(l) for l in (out / "idle.jsonl").read_text().splitlines()]
@@ -193,3 +194,71 @@ def test_task_set_hash_matches_validate():
     stamp = validate.manifest(Path("."), tasks, type("C", (), {})())
     assert ab.task_set_hash(tasks) == stamp["hash"]
 
+
+
+# The groundhog.ab/1 summary (#75): key -> type, checked on a real run above.
+SUMMARY_SCHEMA = {
+    "schema": str, "groundhog_version": str, "status": str, "exit_code": int, "fail_on_regression": bool,
+    "verdict": str, "labels": dict, "commands": dict, "files": (dict, type(None)), "task_set": dict,
+    "arms": dict, "sandbox": dict, "flips": list, "compare": dict, "out_dir": str,
+}
+
+
+def check_summary(summary: dict, a: str, z: str) -> None:
+    from groundhog import __version__
+    for key, typ in SUMMARY_SCHEMA.items():
+        assert key in summary, f"missing {key}"
+        assert isinstance(summary[key], typ), f"{key} is {type(summary[key]).__name__}"
+    assert summary["schema"] == "groundhog.ab/1" and summary["groundhog_version"] == __version__
+    assert summary["status"] == "ok" and summary["exit_code"] == 0
+    assert summary["labels"] == {"before": a, "after": z} and set(summary["commands"]) == {a, z}
+    assert set(summary["task_set"]) >= {"hash", "source", "pack", "tasks", "selection"}
+    for arm in (a, z):
+        assert set(summary["arms"][arm]) == {"attempts", "solved", "tasks", "sandbox", "tests_committed"}
+    assert set(summary["sandbox"]) == {"mode", "unsandboxed_attempts", "all_sandboxed"}
+    for flip in summary["flips"]:
+        assert set(flip) == {"task_id", "subject", "direction", "reason"} and flip["direction"] in ("worse", "better")
+    # compare's own fields are reused, not renamed.
+    assert {"effect", "p_value", "risks", "cost", "behaviour_secondary"} <= set(summary["compare"])
+    assert summary["verdict"] == summary["compare"]["effect"]["kind"]
+
+
+def test_couldnt_run_exits_2_not_1(tmp_path):
+    repo = tmp_path / "old"
+    repo.mkdir()
+    old = dict(os.environ, GIT_AUTHOR_DATE="2001-01-01T00:00:00", GIT_COMMITTER_DATE="2001-01-01T00:00:00")
+    for args in (["init", "-q"], ["config", "user.email", "t@t"], ["config", "user.name", "t"]):
+        subprocess.run(["git", "-C", str(repo), *args], check=True)
+    (repo / "a.py").write_text("x = 1\n")
+    subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "old"], check=True, env=old)
+    env = dict(os.environ, GROUNDHOG_CACHE=str(tmp_path / "cache"), PYTHONPATH=str(ROOT))
+    # Nothing to mine in the last second: ab can't run, which is not a regression.
+    done = subprocess.run(
+        [sys.executable, "-m", "groundhog", "ab", str(repo), "--before-cmd", "true", "--after-cmd", "false",
+         "--since", "1 second ago", "--fail-on-regression", "--no-color"],
+        cwd=tmp_path, env=env, capture_output=True, text=True, timeout=300)
+    assert done.returncode == ab.EXIT_ERROR == 2
+
+
+class TestSummaryPieces:
+    def test_flip_rows_carry_ids_direction_and_reason(self):
+        before = [rec("t1", True), rec("t2", False), rec("t3", True)]
+        after = [rec("t1", False, broke=2), rec("t2", True), rec("t3", True)]
+        rows = ab.flip_rows(before, after)
+        assert rows == [
+            {"task_id": "t1", "subject": "Fix t1", "direction": "worse",
+             "reason": "target failed, broke 2 other test(s)"},
+            {"task_id": "t2", "subject": "Fix t2", "direction": "better", "reason": "target tests still fail"},
+        ]
+
+    def test_unsandboxed_attempts_are_counted(self, tmp_path):
+        before = [{**rec("t1", True), "sandbox": "bwrap"}]
+        after = [{**rec("t1", True), "sandbox": "none"}]
+        path = tmp_path / "s.json"
+        ab.write_summary(path, labels=("a", "b"), before=before, after=after, commands={"a": "x", "b": "y"},
+                         files=None, task_set={}, sandbox="auto", compare_json=tmp_path / "missing.json",
+                         exit_code=0, fail_on_regression=False, out=tmp_path)
+        s = json.loads(path.read_text())
+        assert s["sandbox"] == {"mode": "auto", "unsandboxed_attempts": 1, "all_sandboxed": False}
+        assert s["compare"] is None and s["status"] == "ok"

@@ -101,7 +101,7 @@ def cost_line(effect, a: ArmCost, b: ArmCost, label_a: str, label_b: str,
                            f"reported its spend, and those are usually the most expensive")
             else:
                 why.append(f"{label}: {missing} of {arm.attempts} attempt(s) have no reported spend "
-                           f"(Claude Code reports it with --output-format json)")
+                           f"(Claude Code reports it with --output-format json or stream-json)")
         return "Cost: unknown, not zero. " + "; ".join(why) + "."
     if a.per_solve is None or b.per_solve is None:
         nothing = label_a if a.per_solve is None else label_b

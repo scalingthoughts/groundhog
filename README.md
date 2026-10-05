@@ -280,6 +280,13 @@ Runs when your agent config changes, writes the table to the job summary,
 fails on a significant regression. [docs/ci.md](docs/ci.md) covers pinning a
 task set, why the test is paired, and how to keep the cost sane.
 
+To check a pull request that edits CLAUDE.md, AGENTS.md or `.claude/`, run
+`ab` with the base branch's files against the branch's:
+[`examples/ci/ab-on-agent-config.yml`](examples/ci/ab-on-agent-config.yml).
+`ab --json` writes a summary for the job to read, and the exit code says which
+case you're in: 0 no regression, 1 a significant regression (with
+`--fail-on-regression`), 2 it couldn't run.
+
 ## Why the scoring is strict
 
 Here is a real attempt from [the study](study/REPORT.md): the task was "add

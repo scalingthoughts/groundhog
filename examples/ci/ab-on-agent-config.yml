@@ -1,0 +1,68 @@
+# Does this pull request's change to the agent's instructions make it worse
+# on our own history? Runs `groundhog ab` with the base branch's CLAUDE.md,
+# AGENTS.md and .claude/ against this branch's, same agent command, and fails
+# only on a significant regression. See docs/ci.md.
+name: agent config regression check
+
+on:
+  pull_request:            # never pull_request_target, which would hand the API key to forks
+    paths:
+      - "CLAUDE.md"
+      - "AGENTS.md"
+      - ".claude/**"
+
+permissions:
+  contents: read
+
+jobs:
+  ab:
+    # Forks get no secrets, so the agent couldn't run there; skip instead of failing.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0     # tasks are mined from history, and both refs must be present
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Groundhog, the agent and a sandbox
+        run: |
+          pip install groundhog-eval
+          npm install -g @anthropic-ai/claude-code
+          sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
+          # Ubuntu 24.04 blocks the unprivileged user namespaces bwrap needs.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          git config --global user.email "ci@example.com"
+          git config --global user.name "CI"
+
+      - name: Reuse the mined task set
+        uses: actions/cache@v4
+        with:
+          path: .groundhog/${{ github.event.repository.name }}/tasks.jsonl
+          key: groundhog-tasks-v1
+
+      - name: Same tasks, base branch's instructions vs this branch's
+        id: ab
+        run: |
+          groundhog ab . --agent claude-code \
+            --files CLAUDE.md,AGENTS.md,.claude \
+            --before-files "origin/${{ github.base_ref }}" --after-files "${{ github.event.pull_request.head.sha }}" \
+            --sample 30 --seed 1 --repeats 2 \
+            --sandbox required --fail-on-regression \
+            --json groundhog-ab.json --no-color
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+      - name: Keep the summary and every patch
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: groundhog-ab
+          path: |
+            groundhog-ab.json
+            .groundhog/${{ github.event.repository.name }}/ab/
+          if-no-files-found: ignore

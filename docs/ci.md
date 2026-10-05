@@ -106,6 +106,73 @@ The important parts:
 `compare` exits non-zero when the current run is *significantly* worse, or when
 the pass rate drops below a floor you set. That is the gate.
 
+## A change to the agent's instructions, with `ab`
+
+The common case is a pull request that edits CLAUDE.md, AGENTS.md or
+`.claude/`. [`examples/ci/ab-on-agent-config.yml`](../examples/ci/ab-on-agent-config.yml)
+runs on exactly those pull requests and asks: on our own history, with the same
+agent command, are the branch's instructions worse than the base branch's?
+
+```yaml
+- name: Same tasks, base branch's instructions vs this branch's
+  run: |
+    groundhog ab . --agent claude-code \
+      --files CLAUDE.md,AGENTS.md,.claude \
+      --before-files "origin/${{ github.base_ref }}" --after-files "${{ github.event.pull_request.head.sha }}" \
+      --sample 30 --seed 1 --repeats 2 \
+      --sandbox required --fail-on-regression \
+      --json groundhog-ab.json --no-color
+  env:
+    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+What the example does, and why:
+
+- **`pull_request`, never `pull_request_target`.** The job runs the PR's code
+  with an API key; `pull_request_target` would hand that key to a fork. Fork
+  PRs get no secrets, so the job skips them rather than failing.
+- **`--sandbox required`.** The agent has a shell. Without a sandbox it can
+  read the fix from the clone; with `required`, a runner that can't sandbox
+  fails instead of quietly running unsandboxed. The example installs
+  bubblewrap and lifts Ubuntu's user-namespace restriction, as Groundhog's own
+  CI does.
+- **A cached task set and a seeded sample.** Mining runs once and the cache
+  keeps `tasks.jsonl`; `--sample 30 --seed 1` picks the same 30 tasks every
+  time, at random rather than the first 30.
+- **The summary and the patches are uploaded** whatever the outcome.
+- **No secrets beyond the agent's API key**, and `contents: read` only.
+
+On 30 tasks with two attempts each, `ab` catches large regressions, not small
+ones; the summary's `compare.power` says what this run could have detected,
+and `ab --plan` sizes a run before you pay for it.
+
+### Exit codes
+
+| code | meaning |
+|---|---|
+| 0 | ran; no significant regression (or `--fail-on-regression` not given) |
+| 1 | ran; the changed side is significantly worse, with `--fail-on-regression` |
+| 2 | couldn't run: bad arguments, nothing to mine, an agent run that failed |
+
+A 2 is never a verdict about the change, so a CI step can tell "worse" from
+"broken".
+
+### The `--json` summary
+
+`ab --json PATH` writes one object, schema `groundhog.ab/1`:
+
+| field | what it holds |
+|---|---|
+| `schema`, `groundhog_version` | what wrote it |
+| `status`, `exit_code`, `fail_on_regression` | `ok`, `regression` or `error`, and why |
+| `verdict` | `better`, `worse`, `unclear`, `borderline` or `identical` |
+| `labels`, `commands`, `files` | the two sides: names, agent commands, hashes of the instruction files |
+| `task_set` | task-set hash, source, pack, and how tasks were selected (`limit`, `sample`, `seed`) |
+| `arms` | per side: attempts, solved, tasks, sandbox kinds, whether tests were committed |
+| `sandbox` | the mode, and how many attempts ran **unsandboxed** |
+| `flips` | each task that changed: id, subject, `worse`/`better`, and why the losing side failed |
+| `compare` | `compare --json`'s payload, field names unchanged: effect and 95% interval, p-value, risks, cost, power, secondary behaviour |
+
 ## Cost, which is the real constraint
 
 A nightly run of 40 tasks × 3 repeats against a frontier model is 120 agent

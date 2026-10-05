@@ -174,6 +174,67 @@ def plan_lines(before: list[dict], after: list[dict], a: str, z: str, available:
     return lines
 
 
+# Exit codes, for CI (#75): a regression is 1 only with --fail-on-regression.
+EXIT_OK, EXIT_REGRESSION, EXIT_ERROR = 0, 1, 2
+SCHEMA = "groundhog.ab/1"
+
+
+def flip_rows(before: list[dict], after: list[dict]) -> list[dict]:
+    """Tasks whose majority outcome changed, with ids, for the JSON summary."""
+    from .compare import why_failed
+    from .stats import outcomes
+    oa, ob = outcomes(before), outcomes(after)
+    subject = {r["task_id"]: r.get("subject", r["task_id"]) for r in before + after}
+    rows = []
+    for t in sorted(set(oa) & set(ob)):
+        if oa[t] == ob[t]:
+            continue
+        loser = after if oa[t] else before
+        rows.append({"task_id": t, "subject": subject[t], "direction": "worse" if oa[t] else "better",
+                     "reason": why_failed([r for r in loser if r["task_id"] == t])})
+    return rows
+
+
+def arm_summary(records: list[dict]) -> dict:
+    sandboxes: dict[str, int] = {}
+    for r in records:
+        kind = r.get("sandbox") or "none"
+        sandboxes[kind] = sandboxes.get(kind, 0) + 1
+    return {"attempts": len(records), "solved": sum(1 for r in records if r.get("solved")),
+            "tasks": len({r["task_id"] for r in records}), "sandbox": sandboxes,
+            "tests_committed": all(r.get("tests_committed") for r in records) if records else None}
+
+
+def write_summary(path: Path, **parts) -> None:
+    """The one machine-readable result of an ab run (#75)."""
+    from . import __version__
+    a, z = parts["labels"]
+    arms = {a: arm_summary(parts["before"]), z: arm_summary(parts["after"])}
+    unsandboxed = sum(n for arm in arms.values() for kind, n in arm["sandbox"].items() if kind == "none")
+    compare_json = parts["compare_json"]
+    detail = json.loads(compare_json.read_text()) if compare_json.exists() else None
+    summary = {
+        "schema": SCHEMA,
+        "groundhog_version": __version__,
+        "status": {EXIT_OK: "ok", EXIT_REGRESSION: "regression"}.get(parts["exit_code"], "error"),
+        "exit_code": parts["exit_code"],
+        "fail_on_regression": parts["fail_on_regression"],
+        "verdict": (detail or {}).get("effect", {}).get("kind"),
+        "labels": {"before": a, "after": z},
+        "commands": {a: parts["commands"][a], z: parts["commands"][z]},
+        "files": parts["files"],
+        "task_set": parts["task_set"],
+        "arms": arms,
+        "sandbox": {"mode": parts["sandbox"], "unsandboxed_attempts": unsandboxed,
+                    "all_sandboxed": unsandboxed == 0 and bool(parts["before"] or parts["after"])},
+        "flips": flip_rows(parts["before"], parts["after"]),
+        "compare": detail,
+        "out_dir": str(parts["out"]),
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(summary, indent=2) + "\n")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("repo", nargs="?", help="path or URL (optional with --pack)")
@@ -227,7 +288,9 @@ def main() -> int:
     ap.add_argument("--fresh", action="store_true",
                     help="discard earlier results for these labels and task set, instead of resuming")
     ap.add_argument("--fail-on-regression", action="store_true",
-                    help="exit 1 if the changed setup is clearly worse (for CI)")
+                    help="exit 1 if the changed setup is clearly worse (for CI); 2 always means it couldn't run")
+    ap.add_argument("--json", type=Path, metavar="PATH",
+                    help="write a machine-readable summary of the run (schema groundhog.ab/1)")
     ap.add_argument("--no-color", action="store_true")
     cfg = ap.parse_args()
     if cfg.limit and cfg.sample:
@@ -290,13 +353,13 @@ def main() -> int:
                      "--min-difficulty", cfg.min_difficulty], colour)
         if code or not count(candidates):
             say('\nnothing to validate. Try a wider window: --since "3 years ago"')
-            return code or 1
+            return EXIT_ERROR
         code = step("2. Keep the ones whose tests fail without the fix and pass with it",
                     [*py, "validate", str(cfg.repo), "--candidates", str(candidates), "--out", str(tasks_path),
                      "--stability", str(cfg.stability), "--timeout", str(cfg.timeout)], colour)
         if code or not count(tasks_path):
             say("\nno task survived validation; see the reasons above")
-            return code or 1
+            return EXIT_ERROR
 
     tasks = [json.loads(l) for l in tasks_path.read_text().splitlines() if l.strip()]
     # Hashed before --limit, so growing --limit resumes into the same results (#76).
@@ -388,7 +451,7 @@ def main() -> int:
             if code:
                 say(f"\n{label} could not run; the end of {log}:")
                 say("\n".join(log.read_text().splitlines()[-12:]))
-                return code
+                return EXIT_ERROR
         task_id = task["sha"][:12]
         say(f"  [{index + 1}/{len(tasks)}] {task['subject'][:44]:<46}"
             f"{a} {mark(outcome(results[a], task_id, a), colour)}  "
@@ -423,7 +486,21 @@ def main() -> int:
     detail = subprocess.run(compare_cmd, capture_output=True, text=True)
     (out / "compare.txt").write_text(detail.stdout)
     say(f"\n{d}The numbers behind it: {out / 'compare.txt'}. Patches: {out / 'patches'}/{x}")
-    return detail.returncode
+    # compare exits 1 only for --fail-on-regression; anything else non-zero means it failed.
+    status = {0: EXIT_OK, 1: EXIT_REGRESSION}.get(detail.returncode, EXIT_ERROR)
+    if status == EXIT_ERROR:
+        say(f"compare failed: {detail.stderr.strip()[-500:]}")
+    if cfg.json:
+        write_summary(
+            cfg.json, labels=(a, z), before=before_records, after=after_records, commands=commands,
+            files={a: overlays["before"].hash, z: overlays["after"].hash} if overlays else None,
+            task_set={"hash": set_hash, "source": str(tasks_path),
+                      "pack": f"{pack.name}@{pack.version}" if pack else None, "tasks": len(tasks),
+                      "selection": {"limit": cfg.limit, "sample": cfg.sample, "seed": cfg.seed}},
+            sandbox=cfg.sandbox, compare_json=out / "compare.json", exit_code=status,
+            fail_on_regression=cfg.fail_on_regression, out=out)
+        say(f"{d}Summary for CI: {cfg.json}{x}")
+    return status
 
 
 if __name__ == "__main__":
