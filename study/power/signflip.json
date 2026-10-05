@@ -1,0 +1,200 @@
+[
+ {
+  "baseline": 0.5,
+  "effect": 0.0,
+  "tasks": 36,
+  "repeats": 5,
+  "sigma": 1.5,
+  "signflip_reject": 0.0355,
+  "signflip_power": 0.015
+ },
+ {
+  "baseline": 0.5,
+  "effect": -0.1,
+  "tasks": 36,
+  "repeats": 5,
+  "sigma": 1.5,
+  "signflip_reject": 0.5275,
+  "signflip_power": 0.5275
+ },
+ {
+  "baseline": 0.5,
+  "effect": 0.0,
+  "tasks": 50,
+  "repeats": 1,
+  "sigma": 1.5,
+  "signflip_reject": 0.0225,
+  "signflip_power": 0.0085
+ },
+ {
+  "baseline": 0.5,
+  "effect": -0.1,
+  "tasks": 50,
+  "repeats": 1,
+  "sigma": 1.5,
+  "signflip_reject": 0.1495,
+  "signflip_power": 0.1485
+ },
+ {
+  "baseline": 0.8,
+  "effect": 0.0,
+  "tasks": 50,
+  "repeats": 5,
+  "sigma": 1.5,
+  "signflip_reject": 0.041,
+  "signflip_power": 0.019
+ },
+ {
+  "baseline": 0.8,
+  "effect": -0.05,
+  "tasks": 50,
+  "repeats": 5,
+  "sigma": 1.5,
+  "signflip_reject": 0.2705,
+  "signflip_power": 0.2705
+ },
+ {
+  "baseline": 0.8,
+  "effect": -0.1,
+  "tasks": 50,
+  "repeats": 5,
+  "sigma": 1.5,
+  "signflip_reject": 0.813,
+  "signflip_power": 0.813
+ },
+ {
+  "baseline": 0.8,
+  "effect": 0.0,
+  "tasks": 36,
+  "repeats": 1,
+  "sigma": 3.0,
+  "signflip_reject": 0.012,
+  "signflip_power": 0.0065
+ },
+ {
+  "baseline": 0.8,
+  "effect": -0.05,
+  "tasks": 36,
+  "repeats": 1,
+  "sigma": 3.0,
+  "signflip_reject": 0.0435,
+  "signflip_power": 0.0425
+ },
+ {
+  "baseline": 0.8,
+  "effect": -0.1,
+  "tasks": 36,
+  "repeats": 1,
+  "sigma": 3.0,
+  "signflip_reject": 0.1315,
+  "signflip_power": 0.1315
+ },
+ {
+  "baseline": 0.8,
+  "effect": 0.0,
+  "tasks": 36,
+  "repeats": 5,
+  "sigma": 3.0,
+  "signflip_reject": 0.029,
+  "signflip_power": 0.016
+ },
+ {
+  "baseline": 0.8,
+  "effect": -0.05,
+  "tasks": 36,
+  "repeats": 5,
+  "sigma": 3.0,
+  "signflip_reject": 0.268,
+  "signflip_power": 0.268
+ },
+ {
+  "baseline": 0.8,
+  "effect": -0.1,
+  "tasks": 36,
+  "repeats": 5,
+  "sigma": 3.0,
+  "signflip_reject": 0.7695,
+  "signflip_power": 0.7695
+ },
+ {
+  "baseline": 0.95,
+  "effect": 0.0,
+  "tasks": 36,
+  "repeats": 5,
+  "sigma": 3.0,
+  "signflip_reject": 0.0095,
+  "signflip_power": 0.0045
+ },
+ {
+  "baseline": 0.95,
+  "effect": -0.05,
+  "tasks": 36,
+  "repeats": 5,
+  "sigma": 3.0,
+  "signflip_reject": 0.4005,
+  "signflip_power": 0.4005
+ },
+ {
+  "baseline": 0.95,
+  "effect": -0.1,
+  "tasks": 36,
+  "repeats": 5,
+  "sigma": 3.0,
+  "signflip_reject": 0.8975,
+  "signflip_power": 0.8975
+ },
+ {
+  "baseline": 0.95,
+  "effect": 0.0,
+  "tasks": 100,
+  "repeats": 3,
+  "sigma": 1.5,
+  "signflip_reject": 0.0305,
+  "signflip_power": 0.0135
+ },
+ {
+  "baseline": 0.95,
+  "effect": -0.05,
+  "tasks": 100,
+  "repeats": 3,
+  "sigma": 1.5,
+  "signflip_reject": 0.654,
+  "signflip_power": 0.654
+ },
+ {
+  "baseline": 0.95,
+  "effect": -0.1,
+  "tasks": 100,
+  "repeats": 3,
+  "sigma": 1.5,
+  "signflip_reject": 0.9935,
+  "signflip_power": 0.9935
+ },
+ {
+  "baseline": 0.8,
+  "effect": 0.0,
+  "tasks": 200,
+  "repeats": 5,
+  "sigma": 1.5,
+  "signflip_reject": 0.0425,
+  "signflip_power": 0.023
+ },
+ {
+  "baseline": 0.8,
+  "effect": -0.05,
+  "tasks": 200,
+  "repeats": 5,
+  "sigma": 1.5,
+  "signflip_reject": 0.848,
+  "signflip_power": 0.848
+ },
+ {
+  "baseline": 0.8,
+  "effect": -0.1,
+  "tasks": 200,
+  "repeats": 5,
+  "sigma": 1.5,
+  "signflip_reject": 1.0,
+  "signflip_power": 1.0
+ }
+]
