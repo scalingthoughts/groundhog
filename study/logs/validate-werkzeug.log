@@ -1,9 +1,9 @@
-building environment for werkzeug -> /Users/abhinav/.cache/groundhog/werkzeug-888b4a4533ad53eb
+building environment for werkzeug -> ~/.cache/groundhog/werkzeug-888b4a4533ad53eb
   note: resolved 6 deps from [dependency-groups]
   $ uv pip install -e .
   $ uv pip install cffi cryptography ephemeral-port-reserve pytest pytest-timeout watchdog
   $ uv pip install pytest
-  ready: /Users/abhinav/.cache/groundhog/werkzeug-888b4a4533ad53eb
+  ready: ~/.cache/groundhog/werkzeug-888b4a4533ad53eb
 validating 25 candidates
 
 [1/25] ecb07329b88a deprecate get/set/del item/attr on auth classes     REJECTED  tests already pass without the fix

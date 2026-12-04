@@ -10,7 +10,7 @@ Monte Carlo, stdlib only, seeded (`power.py`, 4,000 simulated A/B runs per cell;
 
 - Each task has a latent ease `z ~ N(0,1)`. The before-setup solves it with probability `sigmoid(mu + sigma*z)`, the after-setup with `sigmoid(mu + delta + sigma*z)`. Attempts are independent draws.
 - `mu` and `delta` are set so the before rate is B and the after rate is B + E, averaged over tasks.
-- `sigma` controls how much of an outcome is fixed by the task rather than by the luck of the attempt. Two values bracket what we've seen. Two independent Sonnet 5 runs over the same 36 tasks (`study/casestudy/sonnet-5.jsonl` and the unsandboxed `results/frontier-sonnet-5-*.jsonl`) disagreed on 1 task (2.8%, 95% CI about 0.5-14%). The model predicts 3.8% (sigma = 3) and 5.2% (sigma = 1.5) at a 97% rate. We have no run with repeats, so sigma is the weakest assumption here.
+- `sigma` controls how much of an outcome is fixed by the task rather than by the luck of the attempt. Two values bracket what we've seen. Two independent Sonnet 5 runs over the same 36 tasks (`study/casestudy/sonnet-5.jsonl` and the unsandboxed `results/frontier-sonnet-5-*.jsonl`) disagreed on 1 task (2.8%, 95% CI about 0.5-14%). The model predicts 3.8% (sigma = 3) and 5.2% (sigma = 1.5) at a 97% rate. We had no run with repeats when this was written, so sigma was the weakest assumption; Addendum 3 checks it against one.
 - Grid: before rate 50/80/95%; effect ±2, 3, 5, 7, 10, 15, 20 points; 20 to 400 tasks; 1, 3 or 5 repeats.
 - "Detected" means significant at α = 0.05 **and** in the right direction. The minimum detectable effect (MDE) below is the smallest effect on the grid with ≥80% power, so it is rounded up to the next grid value.
 
@@ -236,3 +236,15 @@ BCa and the studentized bootstrap, the usual recommendations, do worse here: per
 
 Re-running `validate_shipped.py` with it, the repeat cells cover 93-96% (they were 91-96%). Clear-verdict rates are unchanged, and "borderline" verdicts fall (15% to 9% at 20 × 3 with a 10-point drop), because the test and the interval disagree less often.
 
+
+## Addendum 3: sigma measured on a real run
+
+The A/A run ([`study/null/REPORT.md`](../null/REPORT.md)) gave the first real
+repeats: Sonnet 5 against itself, 36 tasks × 5 attempts per side, 98% of
+attempts solved. 5 of 72 task-and-arm pairs had mixed outcomes. The model
+predicts 5.8 at sigma = 1.5, 5.2 at sigma = 2 and 4.1 at sigma = 3, so the
+measured value sits inside the two brackets used above. Five events can't
+narrow it further (sigma from about 1 to 5 fits), so the tables are not
+re-stated: they already span what a frontier agent did. The run's verdict was
+"no detectable difference" (−1 point, 95% interval −3 to +1), as it should
+be for two identical setups.

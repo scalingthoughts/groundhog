@@ -1,8 +1,8 @@
 # Groundhog
 
 [![tests](https://github.com/scalingthoughts/groundhog/actions/workflows/test.yml/badge.svg)](https://github.com/scalingthoughts/groundhog/actions/workflows/test.yml)
-[![PyPI](https://img.shields.io/pypi/v/groundhog-eval?label=groundhog-eval)](https://pypi.org/project/groundhog-eval/)
-[![study](https://img.shields.io/badge/study-174%20attempts%2C%20%240-orange)](https://scalingthoughts.com/groundhog/study.html)
+[![python](https://img.shields.io/badge/python-3.10%2B-blue)](pyproject.toml)
+[![study](https://img.shields.io/badge/study-174%20attempts%2C%20%240-orange)](study/REPORT.md)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 **Change your coding agent without guessing.**
@@ -69,8 +69,10 @@ PAIRED TEST (McNemar, exact)
 
   no detectable difference (p = 0.500)
   Difference: haiku-4.5 -6 points against sonnet-5, but the 95% interval, -18 to +5, includes no change.
+  With 36 tasks × 1 attempt, this run reliably detects only changes of about 20 points or more; smaller ones can hide in it.
 
-HOW THEY WORKED               sonnet-5   haiku-4.5
+HOW THEY WORKED  per attempt, shared tasks only
+                              sonnet-5   haiku-4.5
 target tests passed               100%         97%
 broke passing tests                 0%          6%
 median time                        84s         77s
@@ -93,7 +95,7 @@ both.
 No API key, no network, nothing installed but [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uvx groundhog-eval demo
+uvx --from git+https://github.com/scalingthoughts/groundhog groundhog demo
 ```
 
 That builds a repository with real history, mines tasks from it, rejects a
@@ -102,12 +104,44 @@ agents. One applies the real fix. One applies the fix and breaks another
 module. One applies the fix and edits the test. One does nothing. Only the
 first scores. Captured output: [examples/demo-output.txt](examples/demo-output.txt).
 
-To run the latest commit instead of the release, install from GitHub:
+To keep the `groundhog` command around, see [Install](#install).
+
+## Install
+
+Groundhog is stdlib-only Python (3.10 or newer) with no dependencies. Install
+the `groundhog` command from GitHub with [uv](https://docs.astral.sh/uv/) or
+pip:
 
 ```bash
-uvx --from git+https://github.com/scalingthoughts/groundhog groundhog demo
-uv tool install git+https://github.com/scalingthoughts/groundhog     # groundhog
+uv tool install git+https://github.com/scalingthoughts/groundhog
 ```
+
+```bash
+pip install git+https://github.com/scalingthoughts/groundhog
+```
+
+Then ask it what this machine can run:
+
+```bash
+groundhog doctor
+```
+
+`doctor` checks each thing a run may need and says how to get what is
+missing:
+
+| what | needed for |
+|---|---|
+| `git` | everything: tasks are built from history |
+| `uv` | optional; much faster test environments for Python repositories |
+| `go`, `node`, `cargo` | repositories in those languages |
+| an agent CLI (`claude`, `opencode`, `codex`, ...) | `--agent` runs |
+| an API key, or [Ollama](https://ollama.com) running | `--models` runs with Groundhog's own loop |
+| `sandbox-exec` (macOS, built in) or `bwrap` (Linux) | keeping agents away from the real fix |
+
+Upgrade with `uv tool upgrade groundhog-eval` (the package's name), remove
+with `uv tool uninstall groundhog-eval`. Tests run against the repository's
+own dependencies, installed into environments cached under
+`~/.cache/groundhog`; `groundhog doctor` shows how much space they take.
 
 ## Try it on a real repo, no mining
 
@@ -116,7 +150,6 @@ httpx, jinja, marshmallow, rich and werkzeug. They skip the slow part,
 turning history into tasks:
 
 ```bash
-uv tool install groundhog-eval
 groundhog packs                                    # what's bundled
 groundhog ab --pack attrs-pack --agent claude-code \
     --before "--model claude-sonnet-5" --after "--model claude-haiku-4-5"
@@ -129,7 +162,6 @@ command at your repo, as below.
 ## Check a change to your agent
 
 ```bash
-uv tool install groundhog-eval          # or: pip install groundhog-eval
 groundhog doctor                        # what this machine can run
 
 groundhog ab ~/src/myrepo --agent claude-code \
@@ -435,9 +467,11 @@ takes a while. `validate` writes a record next to its output
 (`tasks.manifest.json`: Groundhog version, repo, HEAD, stability runs,
 PASS_TO_PASS scope, date, task-set hash). A task pack is a task file plus a
 manifest built from that record. Seven ship with Groundhog (`groundhog
-packs`); [warren](https://github.com/scalingthoughts/warren) builds and
-shares more, for example from a team's private repositories, and installs
-them under `~/.warren`, where Groundhog finds them too.
+packs`). A pack you build yourself, for example from a team's private
+repository, goes under `~/.warren/packs/<name>/<version>/` (or
+`$WARREN_HOME`): a `tasks.jsonl` beside a `warren.json` manifest, laid out
+like the bundled ones in [`groundhog/data/packs/`](groundhog/data/packs/).
+Groundhog finds it there too.
 
 `run`, `ab` and `bench` all take `--pack`; `--pack NAME@VERSION` pins a
 version, and an installed pack wins over a bundled one of the same version.
@@ -509,7 +543,9 @@ test names every string the output must contain. Details in
 
 ## What the study found
 
-[`study/REPORT.md`](study/REPORT.md) is a pre-registered study of 174
+Every study behind Groundhog, including the null results and the failures,
+is summarised in [docs/findings.md](docs/findings.md). The first one,
+[`study/REPORT.md`](study/REPORT.md), is a pre-registered study of 174
 attempts by five local models on five repositories in three languages, on one
 laptop, for $0. It reports two things that worked and two that did not:
 
@@ -524,8 +560,6 @@ laptop, for $0. It reports two things that worked and two that did not:
 - **One model was unmeasurable.** mistral wrote plausible fixes as markdown
   fences instead of tool calls. Groundhog refuses to print a percentage for a
   run like that rather than publishing a clean-looking 0%.
-
-Live page: [scalingthoughts.com/groundhog/study.html](https://scalingthoughts.com/groundhog/study.html).
 
 ## What it cannot tell you
 
@@ -551,10 +585,18 @@ runs the repository's own install and test suite on your machine, so do not
 point this at code you do not trust. The full list, including the bugs that
 bit us, is in [docs/limitations.md](docs/limitations.md).
 
+## Documentation
+
+[docs/](docs/README.md) has the rest: [how it works](docs/how-it-works.md),
+the [command reference](docs/commands.md), [findings](docs/findings.md),
+[the statistics](docs/ab-statistics.md), [CI](docs/ci.md), and
+[a checklist for coding agents running Groundhog](docs/using-with-agents.md).
+
 ## Contributing
 
-About 5,300 lines of stdlib Python in stages that each do one thing.
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how they fit. Most wanted:
+About 8,000 lines of stdlib Python in stages that each do one thing.
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how they fit, and
+[AGENTS.md](AGENTS.md) is the guide for AI coding agents working here. Most wanted:
 [verify an agent preset](../../issues/39),
 [harder tasks](../../issues/62),
 [validate a Rust crate](../../issues/31).

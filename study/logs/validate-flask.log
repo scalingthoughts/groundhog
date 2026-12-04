@@ -1,9 +1,9 @@
-building environment for flask -> /Users/abhinav/.cache/groundhog/flask-64601007e5b7a4e4
+building environment for flask -> ~/.cache/groundhog/flask-64601007e5b7a4e4
   note: resolved 3 deps from [dependency-groups]
   $ uv pip install -e .
   $ uv pip install asgiref pytest python-dotenv
   $ uv pip install pytest
-  ready: /Users/abhinav/.cache/groundhog/flask-64601007e5b7a4e4
+  ready: ~/.cache/groundhog/flask-64601007e5b7a4e4
 validating 25 candidates
 
 [1/25] 89992954ec71 add app.query route decorator                       VALID   F2P=1   P2P=133  (1.3s -> 0.5s)

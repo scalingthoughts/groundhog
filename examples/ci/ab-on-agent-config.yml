@@ -31,7 +31,7 @@ jobs:
 
       - name: Install Groundhog, the agent and a sandbox
         run: |
-          pip install groundhog-eval
+          pip install git+https://github.com/scalingthoughts/groundhog
           npm install -g @anthropic-ai/claude-code
           sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
           # Ubuntu 24.04 blocks the unprivileged user namespaces bwrap needs.

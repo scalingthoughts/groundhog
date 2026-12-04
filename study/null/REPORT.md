@@ -19,7 +19,7 @@ attempts. Script: [`scripts/null_run.sh`](../../scripts/null_run.sh). Written
   were flagged as different (+0.6 minutes, Holm-corrected) between two
   identical setups. Time is heavy-tailed: a handful of 900-second timeouts
   decide the mean. Read time differences in `compare`'s behaviour table as
-  descriptive until this is fixed.
+  descriptive until this is fixed ([#88](https://github.com/scalingthoughts/groundhog/issues/88)).
 - **It also found a contradictory line in `compare`.** With repeats, a note
   counted differing tasks by majority vote ("Only 1 tasks differ") right under
   the sign-flip line counting them by solve fraction ("4 of 36 tasks

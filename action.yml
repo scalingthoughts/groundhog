@@ -54,7 +54,7 @@ inputs:
     required: false
     default: ""
   version:
-    description: "Groundhog version to install from PyPI, or 'git' for the main branch."
+    description: "'git' (default) installs the main branch; a version number installs that release of groundhog-eval from PyPI."
     required: false
     default: "git"
   python-version:

@@ -1,9 +1,9 @@
-building environment for jinja -> /Users/abhinav/.cache/groundhog/jinja-92614872fdd3417e
+building environment for jinja -> ~/.cache/groundhog/jinja-92614872fdd3417e
   note: resolved 3 deps from [dependency-groups]
   $ uv pip install -e .
   $ uv pip install pytest pytest-timeout trio
   $ uv pip install pytest
-  ready: /Users/abhinav/.cache/groundhog/jinja-92614872fdd3417e
+  ready: ~/.cache/groundhog/jinja-92614872fdd3417e
 validating 22 candidates
 
 [1/22] 065334d1ee5b attr filter uses env.getattr                        VALID   F2P=1   P2P=16   (0.8s -> 0.2s)

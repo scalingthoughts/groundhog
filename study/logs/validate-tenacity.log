@@ -1,10 +1,10 @@
-building environment for tenacity -> /Users/abhinav/.cache/groundhog/tenacity-a7c4d1bb43913fd2
+building environment for tenacity -> ~/.cache/groundhog/tenacity-a7c4d1bb43913fd2
   note: test extras: test
   note: resolved 8 deps from [dependency-groups]
   $ uv pip install -e .[test]
   $ uv pip install poethepoet pytest 'tornado>=6.0' ruff==0.16.5 mypy==2.3.1 sphinx reno trio
   $ uv pip install pytest
-  ready: /Users/abhinav/.cache/groundhog/tenacity-a7c4d1bb43913fd2
+  ready: ~/.cache/groundhog/tenacity-a7c4d1bb43913fd2
 validating 25 candidates
 
 [1/25] 26f719dc73d3 Respect enabled=False on the direct-call path (#    VALID   F2P=2   P2P=170  (3.2s -> 2.4s)

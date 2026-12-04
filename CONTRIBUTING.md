@@ -1,22 +1,25 @@
 # Contributing to Groundhog
 
-Groundhog is small on purpose: about 1,800 lines, no runtime dependencies, and
-four files that each do one thing. You should be able to read the whole thing in
-an afternoon and change it with confidence.
+Groundhog is stdlib-only Python with no runtime dependencies: about 8,000
+lines in modules that each do one stage. You should be able to read any one
+stage in an afternoon and change it with confidence.
 
 ## How it fits together
 
 ```
-mine.py      git log  ->  candidate commits        (pure git, fast, no execution)
-validate.py  candidates -> real tasks              (runs the tests twice)
-run.py       tasks    ->  attempts                 (agent loop in a worktree)
-report.py    attempts ->  table + leaderboard page
-models.py    provider-agnostic chat with tools
+mine.py      git log    ->  candidate commits      (pure git, fast, no execution)
+validate.py  candidates ->  real tasks             (runs the tests twice)
+run.py       tasks      ->  attempts               (external agent or built-in loop, in a throwaway checkout)
+report.py    attempts   ->  table + leaderboard page
+compare.py   two runs   ->  paired verdict         (stats.py holds the tests and intervals)
+ab.py        one change ->  all of the above, before and after
 ```
 
 Data moves between stages as JSONL files, so every stage is independently
 runnable and independently testable. If you are changing one stage you can ignore
-the others.
+the others. [docs/how-it-works.md](docs/how-it-works.md) has the full map, and
+[AGENTS.md](AGENTS.md) the rules an AI coding agent working here should follow,
+which apply to people too.
 
 **The one invariant that matters:** a task is only real if the tests fail without
 the original fix and pass with it. Everything else is convenience. If a change
@@ -27,12 +30,13 @@ makes that check weaker, it will not be merged, however useful it seems.
 ```bash
 git clone https://github.com/scalingthoughts/groundhog
 cd groundhog
-pip install -e . pytest
-python -m pytest tests/ -q
+uv run --with pytest python -m pytest -q      # or: pip install -e . pytest && pytest -q
 ```
 
 The tests build throwaway git repositories on the fly, so there is nothing to
-download and nothing to mock. They should run in under ten seconds.
+download and nothing to mock. The full suite takes about three minutes; run
+one file while you work. The sandbox tests skip when neither `sandbox-exec`
+nor `bwrap` is available.
 
 ## Ways in, roughly by difficulty
 
@@ -47,9 +51,9 @@ three things: detection in `environment.py`, a per-test outcome parser in
 95d8b36) is the smallest worked example, and its issue (31) still needs
 someone with cargo to validate a real crate.
 
-**Read an external agent's cost** (medium, issue 47). Claude Code and Codex
-print tokens and dollars in their structured output; the COST column is
-empty for every `--agent` run because nobody parses it yet.
+**Read another agent's cost and tool calls** (medium). Claude Code's
+stream-json output is parsed for spend, tokens and tool calls (`traces.py`);
+other agents that print structured output could be too.
 
 **Extend environment inference** (hard, high impact). `environment.py` handles
 Python projects — extras, PEP 735 dependency groups, `requirements*.txt` — and

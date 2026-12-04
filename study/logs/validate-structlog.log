@@ -1,9 +1,9 @@
-building environment for structlog -> /Users/abhinav/.cache/groundhog/structlog-92282d881e4a4c93
+building environment for structlog -> ~/.cache/groundhog/structlog-92282d881e4a4c93
   note: resolved 5 deps from [dependency-groups]
   $ uv pip install -e .
   $ uv pip install 'pytest-asyncio>=0.17' pytest-randomly 'pytest>=6.0' simplejson 'time-machine>=2.14.1'
   $ uv pip install pytest
-  ready: /Users/abhinav/.cache/groundhog/structlog-92282d881e4a4c93
+  ready: ~/.cache/groundhog/structlog-92282d881e4a4c93
 validating 25 candidates
 
 [1/25] 0eef50d9dc1b stdlib: Add snake_case shims for isEnabledFor &     VALID   F2P=2   P2P=139  (0.9s -> 0.4s)

@@ -1,9 +1,9 @@
-building environment for marshmallow -> /Users/abhinav/.cache/groundhog/marshmallow-1367e044719978bf
+building environment for marshmallow -> ~/.cache/groundhog/marshmallow-1367e044719978bf
   note: resolved 2 deps from [dependency-groups]
   $ uv pip install -e .
   $ uv pip install pytest simplejson
   $ uv pip install pytest
-  ready: /Users/abhinav/.cache/groundhog/marshmallow-1367e044719978bf
+  ready: ~/.cache/groundhog/marshmallow-1367e044719978bf
 validating 25 candidates
 
 [1/25] 7dff08fcb7fb Raise ValidationError (not ValueError) for NaN i    VALID   F2P=1   P2P=381  (1.2s -> 0.5s)
