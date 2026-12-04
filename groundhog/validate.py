@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import hashlib
 import shlex
@@ -56,6 +57,24 @@ def wrap(cmd: str, wrapper: str | None) -> str:
     return wrapper.replace("{cmd}", shlex.quote(cmd)) if "{cmd}" in wrapper else f"{wrapper} {cmd}"
 
 
+def drop_bytecode(tree: Path) -> None:
+    """Delete the tree's cached bytecode before running anything in it.
+
+    Python trusts a .pyc when the source's mtime, in whole seconds, and size
+    match. An edit that keeps a file's size within a second of the last test
+    run (`return 1` -> `return 2`) would then be graded against the old code:
+    CI caught this as a fix scored as a failure. Libraries in the environment
+    live outside the tree and keep their cache.
+    """
+    for root, dirs, _files in os.walk(tree):
+        for skip in (".git", "node_modules", ".venv", "venv"):
+            if skip in dirs:
+                dirs.remove(skip)
+        if "__pycache__" in dirs:
+            shutil.rmtree(Path(root) / "__pycache__", ignore_errors=True)
+            dirs.remove("__pycache__")
+
+
 def run(
     cmd: str,
     cwd: Path,
@@ -64,6 +83,7 @@ def run(
     extra_env: dict[str, str] | None = None,
 ) -> RunResult:
     started = time.monotonic()
+    drop_bytecode(cwd)
     shell_env = None
     if env_path is not None or extra_env:
         import os

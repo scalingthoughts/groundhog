@@ -46,6 +46,18 @@ this. It cost us 20 tasks on click before we caught it, and it failed
 *silently*. The JavaScript equivalent — a package importing itself by name
 through a symlinked `node_modules` — is handled the same way.
 
+## Cached bytecode could grade the old code
+
+Python reuses a compiled `.pyc` when the source file's modification time, in
+whole seconds, and its size both match. Until December 2026, an edit that kept
+a file's size (`return 1` to `return 2`) within the same second as the
+previous test run was graded against the old code. Groundhog now deletes the
+worktree's `__pycache__` before every test run. A test reproduces the case.
+CI found it: a scripted agent's correct fix was scored as a failure on a fast
+Linux runner. Agent runs leave seconds between their last test run and their
+last edit, so published results are very unlikely to be affected, but the
+bug existed.
+
 ## Per-repo results are not comparable across repos
 
 A model scoring 60% here and 45% elsewhere says nothing about the two repos'

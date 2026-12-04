@@ -59,3 +59,28 @@ def test_a_renamed_target_test_still_counts_as_met():
 
 def test_unparametrized_tests_are_never_excused():
     assert grade({"t::other": P, "t::a": P}, ["t::a"], ["t::gone"]) == (True, ["t::gone"], [])
+
+
+def test_same_size_edit_is_not_graded_from_stale_bytecode(tmp_path, monkeypatch):
+    """A .pyc is trusted when the source's whole-second mtime and size match.
+
+    An agent that changes `return 1` to `return 2` within a second of the last
+    test run must be graded on the new code, not the cached old one.
+    """
+    import os
+    import sys
+
+    from groundhog.validate import run
+
+    # Bytecode must be written for the bug to exist; some shells turn it off.
+    monkeypatch.delenv("PYTHONDONTWRITEBYTECODE", raising=False)
+    (tmp_path / "lib.py").write_text("def f():\n    return 1\n")
+    (tmp_path / "test_lib.py").write_text("from lib import f\n\ndef test_f():\n    assert f() == 2\n")
+    cmd = f"{sys.executable} -m pytest -q -p no:cacheprovider test_lib.py"
+    assert not run(cmd, tmp_path, 60).passed
+    stamp = (tmp_path / "lib.py").stat()
+    (tmp_path / "lib.py").write_text("def f():\n    return 2\n")
+    # Same size, and the same mtime as the compiled version: exactly what a
+    # fast edit looks like to Python's bytecode check.
+    os.utime(tmp_path / "lib.py", ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert run(cmd, tmp_path, 60).passed
