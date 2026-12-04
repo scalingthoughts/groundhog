@@ -248,10 +248,15 @@ def print_table(rows: list[dict], records: list[dict]) -> None:
             )
         else:
             need = tasks_needed(rows_[1]["pass_rate"], max(0.01, rows_[0]["pass_rate"] - rows_[1]["pass_rate"]))
+            have = rows[0]["total"]
+            # The estimate is a normal approximation; on a handful of tasks it can
+            # come out at or below what the run already has, which would read as
+            # a contradiction next to the overlapping intervals.
+            more = (f"Separating them\n  would need roughly {need} tasks (you have {have}), "
+                    if need > have else "Too few tasks to separate them; ")
             print(
                 f"\n{DIM}  The top two intervals overlap — this ordering is not a result. "
-                f"Separating them\n  would need roughly {need} tasks (you have {rows[0]['total']}), "
-                f"or use `groundhog compare`\n  for a paired test, which needs far fewer.{RESET}"
+                f"{more}{'or ' if need > have else ''}use `groundhog compare`\n  for a paired test, which needs far fewer.{RESET}"
             )
 
     tasks = sorted({r["task_id"]: r["subject"] for r in records}.items())

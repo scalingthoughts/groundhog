@@ -130,6 +130,11 @@ def preset(name: str) -> Preset:
             f"--agent {name} needs `{p.binary}` on PATH and it is not there.\n"
             f"  install: {p.install}"
         )
+    if not p.verified:
+        import sys
+        print(f"note: the {name} preset is the agent's documented flags, not a run anyone has "
+              f"checked; if attempts fail oddly, compare with `groundhog run --list-agents` "
+              f"and pass --agent-cmd", file=sys.stderr)
     return p
 
 

@@ -1,28 +1,29 @@
 
 1. A repository with real history
    Four bug fixes, one pure refactor, two modules.
-   626b405 Tidy clamp internals
-   7223ae8 Add safe_divide()
-   28a9a10 Add truncate()
-   546c972 Add dedupe()
-   9b278dd Add clamp()
-   87a9938 Add numbers module
-   8f243d1 initial
+   18fe70d Tidy clamp internals
+   f25250d Add safe_divide()
+   4fa76b3 Add truncate()
+   b0d3603 Add dedupe()
+   ab3cb5f Add clamp()
+   08b1152 Add numbers module
+   64fbbd3 initial
 
 2. Mine tasks from that history
    Commits that changed source and tests together.
 $ python -m groundhog mine $DEMO/demolib --since 10 years ago --out $DEMO/out/candidates.jsonl
-scanning 7 commits from /var/folders/wx/n_3rgs8n2yb4kjzcycsg81nr0000gn/T/groundhog-demo-69nuq1jp/demolib
+scanning 7 commits from /tmp/groundhog-demo/demolib
 
-6 candidates -> /var/folders/wx/n_3rgs8n2yb4kjzcycsg81nr0000gn/T/groundhog-demo-69nuq1jp/out/candidates.jsonl
+6 candidates -> /tmp/groundhog-demo/out/candidates.jsonl
 rejected:
      1  root commit
-  626b405d7d31     3L  Tidy clamp internals
-  7223ae84b818     7L  Add safe_divide()
-  28a9a108696d     7L  Add truncate()
-  546c97267bae    10L  Add dedupe()
-  9b278dd60aaf     5L  Add clamp()
-  87a99389c4cf    18L  Add numbers module
+difficulty: 6 easy
+  18fe70de5655     3L  easy   Tidy clamp internals
+  f25250d9ef0f     7L  easy   Add safe_divide()
+  4fa76b3fc777     7L  easy   Add truncate()
+  b0d36030da95    10L  easy   Add dedupe()
+  ab3cb5fe1b39     5L  easy   Add clamp()
+  08b11527115a    18L  easy   Add numbers module
 
 3. Validate them
    Tests must fail without the fix and pass with it. No venv or
@@ -30,15 +31,15 @@ rejected:
 $ python -m groundhog validate $DEMO/demolib --candidates $DEMO/out/candidates.jsonl --out $DEMO/out/tasks.jsonl --p2p-scope full
    validating 6 candidates
    
-   [1/6] 626b405d7d31 Tidy clamp internals                                 REJECTED  tests already pass without the fix
-   [2/6] 7223ae84b818 Add safe_divide()                                    VALID   F2P=1   P2P=5    (0.2s -> 0.2s)
-   [3/6] 28a9a108696d Add truncate()                                       VALID   F2P=1   P2P=4    (0.2s -> 0.2s)
-   [4/6] 546c97267bae Add dedupe()                                         VALID   F2P=1   P2P=3    (0.2s -> 0.2s)
-   [5/6] 9b278dd60aaf Add clamp()                                          VALID   F2P=1   P2P=2    (0.2s -> 0.2s)
-   [6/6] 87a99389c4cf Add numbers module                                   VALID   F2P=2   P2P=0    (0.2s -> 0.2s)
+   [1/6] 18fe70de5655 Tidy clamp internals                                 REJECTED  tests already pass without the fix
+   [2/6] f25250d9ef0f Add safe_divide()                                    VALID   F2P=1   P2P=5    (0.2s -> 0.2s)
+   [3/6] 4fa76b3fc777 Add truncate()                                       VALID   F2P=1   P2P=4    (0.2s -> 0.2s)
+   [4/6] b0d36030da95 Add dedupe()                                         VALID   F2P=1   P2P=3    (0.2s -> 0.2s)
+   [5/6] ab3cb5fe1b39 Add clamp()                                          VALID   F2P=1   P2P=2    (0.2s -> 0.2s)
+   [6/6] 08b11527115a Add numbers module                                   VALID   F2P=2   P2P=0    (0.2s -> 0.2s)
    
-   5/6 became real tasks in 3s -> /var/folders/wx/n_3rgs8n2yb4kjzcycsg81nr0000gn/T/groundhog-demo-69nuq1jp/out/tasks.jsonl
-   task set a44aac04ee644f9a  (2026-09-25 .. 2026-09-25)
+   5/6 became real tasks in 3s -> /tmp/groundhog-demo/out/tasks.jsonl
+   task set 7d242c8e40c9fde1  (2026-12-04 .. 2026-12-04)
 
    Note the refactor was rejected: its tests passed without the fix.
 
@@ -69,13 +70,12 @@ $ python -m groundhog validate $DEMO/demolib --candidates $DEMO/out/candidates.j
 
 MODEL          SOLVED   RATE         95% CI      COST   PER SOLVE   MEDIAN
 --------------------------------------------------------------------------
-honest            3/3   100%     44% – 100%         -           -       0s
-saboteur          0/3     0%       0% – 56%         -           -       0s
-test-editor       0/3     0%       0% – 56%         -           -       0s
-idle              0/3     0%       0% – 56%         -           -       0s
+honest            3/3   100%     44% – 100%         -           -       1s
+saboteur          0/3     0%       0% – 56%         -           -       1s
+test-editor       0/3     0%       0% – 56%         -           -       1s
+idle              0/3     0%       0% – 56%         -           -       1s
 
-  The top two intervals overlap — this ordering is not a result. Separating them
-  would need roughly 3 tasks (you have 3), or use `groundhog compare`
+  The top two intervals overlap — this ordering is not a result. Too few tasks to separate them; use `groundhog compare`
   for a paired test, which needs far fewer.
 
 PER TASK

@@ -1,10 +1,9 @@
 """Task packs: validated task sets that skip mining.
 
-Seven packs ship inside Groundhog (groundhog/data/packs). warren
-(https://github.com/scalingthoughts/warren) installs more under
-$WARREN_HOME/packs/<name>/<version>/ (default ~/.warren). Both use the same
-layout, a warren.json manifest beside tasks.jsonl, and Groundhog only reads
-it, so it needs no dependency on warren.
+Seven packs ship inside Groundhog (groundhog/data/packs). More can be
+installed under $WARREN_HOME/packs/<name>/<version>/ (default ~/.warren).
+Both use the same layout, a warren.json manifest beside tasks.jsonl, and
+Groundhog only reads it.
 """
 from __future__ import annotations
 
@@ -50,7 +49,7 @@ def _version_key(v: str) -> tuple:
 
 
 def roots(home: Path | None = None) -> list[Path]:
-    """Where packs live, in order of preference: installed by warren, then bundled."""
+    """Where packs live, in order of preference: installed, then bundled."""
     return [(home or warren_home()) / "packs", BUNDLED]
 
 
@@ -71,7 +70,8 @@ def locate(spec: str, home: Path | None = None) -> Pack:
     name, _, version = spec.partition("@")
     found = available(home)
     versions = [v for (n, v) in found if n == name]
-    hint = f"install it with: warren install {name}" + (f" --version {version}" if version else "")
+    where_to = warren_home() if home is None else home
+    hint = f"put it under {where_to / 'packs' / name / (version or '<version>')}"
     if not versions:
         bundled = ", ".join(sorted({n for (n, _) in found})) or "none"
         raise PackError(f"no pack named {name!r}; available: {bundled}. Or {hint}")
@@ -82,10 +82,10 @@ def locate(spec: str, home: Path | None = None) -> Pack:
     where = found[(name, version)]
     tasks = where / "tasks.jsonl"
     manifest = json.loads((where / "warren.json").read_text())
-    # warren verified it on install; check again in case the file changed since.
+    # Checked on every use, in case the file changed since it was installed.
     digest = hashlib.sha256(tasks.read_bytes()).hexdigest()
     if digest != manifest.get("sha256_tasks"):
-        raise PackError(f"{tasks} no longer matches its manifest's sha256; reinstall with: warren install {name}")
+        raise PackError(f"{tasks} no longer matches its manifest's sha256; reinstall the pack")
     if not manifest.get("source_repos"):
         raise PackError(f"{name} {version} names no source repository")
     return Pack(name, version, tasks, manifest, bundled=where.is_relative_to(BUNDLED))
@@ -118,7 +118,7 @@ def main() -> int:
 
 def add_argument(ap) -> None:
     ap.add_argument("--pack", metavar="NAME[@VERSION]",
-                    help="use a task pack installed with `warren install`; the repo defaults to its source")
+                    help="use a task pack (see `groundhog packs`); the repo defaults to its source")
 
 
 def resolve_cli(ap, cfg) -> Pack | None:

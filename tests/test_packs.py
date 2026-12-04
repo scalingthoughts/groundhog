@@ -1,4 +1,4 @@
-"""`groundhog run --pack`: task packs installed by warren."""
+"""`groundhog run --pack`: installed and bundled task packs."""
 
 from __future__ import annotations
 
@@ -44,10 +44,10 @@ def test_pinned_version(tmp_path):
 
 
 def test_missing_pack_says_how_to_install(tmp_path):
-    with pytest.raises(packs.PackError, match="warren install p"):
+    with pytest.raises(packs.PackError, match="put it under .*packs/p/<version>"):
         packs.locate("p", tmp_path)
     install(tmp_path, "p", "0.1.0")
-    with pytest.raises(packs.PackError, match="warren install p --version 9.9.9"):
+    with pytest.raises(packs.PackError, match="put it under .*packs/p/9.9.9"):
         packs.locate("p@9.9.9", tmp_path)
 
 
@@ -66,7 +66,7 @@ def run(*args, home: Path):
 
 def test_cli_missing_pack(tmp_path):
     out = run("--pack", "nope", home=tmp_path)
-    assert out.returncode == 2 and "warren install nope" in out.stderr
+    assert out.returncode == 2 and "packs/nope/<version>" in out.stderr
 
 
 def test_cli_pack_and_tasks_conflict(tmp_path):
