@@ -1,0 +1,67 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index de129ec..9093647 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1546,6 +1546,24 @@ class Command:
+         # Process shell completion requests and exit early.
+         self._main_shell_completion(extra, prog_name, complete_var)
+ 
++        def _report_and_exit(
++            code: int, report: t.Callable[[], t.Any] | None = None
++        ) -> t.NoReturn:
++            # A Ctrl-C that arrives while reporting or exiting must not
++            # replace the outcome already decided above: the exit code
++            # wins, the report is best effort.
++            if report is not None:
++                try:
++                    report()
++                except KeyboardInterrupt:
++                    pass
++
++            while True:
++                try:
++                    sys.exit(code)
++                except KeyboardInterrupt:
++                    continue
++
+         try:
+             try:
+                 with self.make_context(prog_name, args, **extra) as ctx:
+@@ -1561,13 +1579,15 @@ class Command:
+                     # by its truthiness/falsiness
+                     ctx.exit()
+             except (EOFError, KeyboardInterrupt) as e:
+-                echo(file=sys.stderr)
++                try:
++                    echo(file=sys.stderr)
++                except KeyboardInterrupt:
++                    pass
+                 raise Abort() from e
+             except ClickException as e:
+                 if not standalone_mode:
+                     raise
+-                e.show()
+-                sys.exit(e.exit_code)
++                _report_and_exit(e.exit_code, e.show)
+             except OSError as e:
+                 if e.errno == errno.EPIPE:
+                     sys.stdout = t.cast(t.TextIO, _PacifyFlushWrapper(sys.stdout))
+@@ -1577,7 +1597,7 @@ class Command:
+                     raise
+         except Exit as e:
+             if standalone_mode:
+-                sys.exit(e.exit_code)
++                _report_and_exit(e.exit_code)
+             else:
+                 # in non-standalone mode, return the exit code
+                 # note that this is only reached if `self.invoke` above raises
+@@ -1591,8 +1611,7 @@ class Command:
+         except Abort:
+             if not standalone_mode:
+                 raise
+-            echo(_("Aborted!"), file=sys.stderr)
+-            sys.exit(1)
++            _report_and_exit(1, lambda: echo(_("Aborted!"), file=sys.stderr))
+ 
+     def _main_shell_completion(
+         self,

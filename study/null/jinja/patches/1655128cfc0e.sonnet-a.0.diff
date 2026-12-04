@@ -1,0 +1,154 @@
+diff --git a/src/jinja2/async_utils.py b/src/jinja2/async_utils.py
+index e65219e..9462d5c 100644
+--- a/src/jinja2/async_utils.py
++++ b/src/jinja2/async_utils.py
+@@ -67,15 +67,37 @@ async def auto_await(value: t.Union[t.Awaitable["V"], "V"]) -> "V":
+     return t.cast("V", value)
+ 
+ 
+-async def auto_aiter(
++class _IterToAIter(t.Generic[V]):
++    """Adapt a synchronous iterable to an async iterator without using
++    ``async def``/``yield``, so the result isn't a native async generator.
++    Native async generators that are abandoned before being exhausted (e.g.
++    due to an exception or an early ``break``) rely on the garbage collector
++    and the event loop's async generator hooks to finalize them, which can
++    trigger "exception ignored" warnings under strict async frameworks like
++    trio if collection happens outside the originating task. A plain class
++    isn't subject to those hooks, so it can be dropped at any time.
++    """
++
++    def __init__(self, iterable: "t.Iterable[V]") -> None:
++        self._iterator = iter(iterable)
++
++    def __aiter__(self) -> "_IterToAIter[V]":
++        return self
++
++    async def __anext__(self) -> V:
++        try:
++            return next(self._iterator)
++        except StopIteration as e:
++            raise StopAsyncIteration from e
++
++
++def auto_aiter(
+     iterable: "t.Union[t.AsyncIterable[V], t.Iterable[V]]",
+ ) -> "t.AsyncIterator[V]":
+     if hasattr(iterable, "__aiter__"):
+-        async for item in t.cast("t.AsyncIterable[V]", iterable):
+-            yield item
++        return t.cast("t.AsyncIterable[V]", iterable).__aiter__()
+     else:
+-        for item in iterable:
+-            yield item
++        return _IterToAIter(t.cast("t.Iterable[V]", iterable))
+ 
+ 
+ async def auto_to_list(
+diff --git a/src/jinja2/compiler.py b/src/jinja2/compiler.py
+index 2740717..a62a952 100644
+--- a/src/jinja2/compiler.py
++++ b/src/jinja2/compiler.py
+@@ -902,12 +902,21 @@ class CodeGenerator(NodeVisitor):
+             if not self.environment.is_async:
+                 self.writeline("yield from parent_template.root_render_func(context)")
+             else:
++                agen_name = self.temporary_identifier()
+                 self.writeline(
+-                    "async for event in parent_template.root_render_func(context):"
++                    f"{agen_name} = parent_template.root_render_func(context)"
+                 )
++                self.writeline("try:")
++                self.indent()
++                self.writeline(f"async for event in {agen_name}:")
+                 self.indent()
+                 self.writeline("yield event")
+                 self.outdent()
++                self.outdent()
++                self.writeline("finally:")
++                self.indent()
++                self.writeline(f"await {agen_name}.aclose()")
++                self.outdent()
+             self.outdent(1 + (not self.has_known_extends))
+ 
+         # at this point we now have the blocks collected and can visit them too.
+@@ -976,10 +985,25 @@ class CodeGenerator(NodeVisitor):
+             self.writeline(
+                 f"yield from context.blocks[{node.name!r}][0]({context})", node
+             )
++        elif self.environment.is_async:
++            agen_name = self.temporary_identifier()
++            self.writeline(
++                f"{agen_name} = context.blocks[{node.name!r}][0]({context})", node
++            )
++            self.writeline("try:")
++            self.indent()
++            self.writeline(f"async for event in {agen_name}:")
++            self.indent()
++            self.simple_write("event", frame)
++            self.outdent()
++            self.outdent()
++            self.writeline("finally:")
++            self.indent()
++            self.writeline(f"await {agen_name}.aclose()")
++            self.outdent()
+         else:
+             self.writeline(
+-                f"{self.choose_async()}for event in"
+-                f" context.blocks[{node.name!r}][0]({context}):",
++                f"for event in context.blocks[{node.name!r}][0]({context}):",
+                 node,
+             )
+             self.indent()
+@@ -1058,9 +1082,28 @@ class CodeGenerator(NodeVisitor):
+             self.indent()
+ 
+         skip_event_yield = False
+-        if node.with_context:
++        if node.with_context and self.environment.is_async:
++            agen_name = self.temporary_identifier()
++            self.writeline(
++                f"{agen_name} = template.root_render_func("
++                "template.new_context(context.get_all(), True,"
++                f" {self.dump_local_context(frame)}))"
++            )
++            self.writeline("try:")
++            self.indent()
++            self.writeline(f"async for event in {agen_name}:")
++            self.indent()
++            self.simple_write("event", frame)
++            self.outdent()
++            self.outdent()
++            self.writeline("finally:")
++            self.indent()
++            self.writeline(f"await {agen_name}.aclose()")
++            self.outdent()
++            skip_event_yield = True
++        elif node.with_context:
+             self.writeline(
+-                f"{self.choose_async()}for event in template.root_render_func("
++                "for event in template.root_render_func("
+                 "template.new_context(context.get_all(), True,"
+                 f" {self.dump_local_context(frame)})):"
+             )
+diff --git a/src/jinja2/environment.py b/src/jinja2/environment.py
+index ed41986..0f214c4 100644
+--- a/src/jinja2/environment.py
++++ b/src/jinja2/environment.py
+@@ -1356,12 +1356,15 @@ class Template:
+             )
+ 
+         ctx = self.new_context(dict(*args, **kwargs))
++        agen = self.root_render_func(ctx)  # type: ignore
+ 
+         try:
+-            async for event in self.root_render_func(ctx):  # type: ignore
++            async for event in agen:
+                 yield event
+         except Exception:
+             yield self.environment.handle_exception()
++        finally:
++            await agen.aclose()
+ 
+     def new_context(
+         self,

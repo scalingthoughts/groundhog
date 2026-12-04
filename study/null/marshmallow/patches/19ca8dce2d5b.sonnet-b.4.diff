@@ -1,0 +1,13 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index 5d3d64a..b183da4 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -2065,6 +2065,8 @@ class Constant(Field[_ContantT]):
+     _CHECK_ATTRIBUTE = False
+ 
+     def __init__(self, constant: _ContantT, **kwargs: Unpack[_BaseFieldKwargs]):
++        kwargs.setdefault("load_default", constant)
++        kwargs.setdefault("dump_default", constant)
+         super().__init__(**kwargs)
+         self.constant = constant
+         self.load_default = constant

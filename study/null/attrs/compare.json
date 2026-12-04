@@ -1,0 +1,122 @@
+{
+  "baseline_rate": 1.0,
+  "current_rate": 1.0,
+  "delta": 0.0,
+  "shared_tasks": 4,
+  "p_value": 1.0,
+  "significant": false,
+  "verdict": "identical on every task \u2014 nothing to test",
+  "effect": {
+    "tasks": 4,
+    "a_rate": 1.0,
+    "b_rate": 1.0,
+    "delta": 0.0,
+    "ci95": [
+      0.0,
+      0.0
+    ],
+    "p_value": 1.0,
+    "method": "bootstrap",
+    "differing_tasks": 0,
+    "repeats": true,
+    "kind": "identical"
+  },
+  "power": {
+    "tasks": 4,
+    "repeats": 5,
+    "detectable": 0.9899,
+    "with_5_repeats": null,
+    "tasks_for_this_change": null
+  },
+  "cost": {
+    "baseline": {
+      "attempts": 20,
+      "solved": 20,
+      "priced_attempts": 20,
+      "total_usd": 5.876,
+      "usd_per_solve": 0.2938,
+      "median_seconds": 72.1,
+      "p90_seconds": 218.0,
+      "input_tokens": 13635727,
+      "output_tokens": 108632
+    },
+    "current": {
+      "attempts": 20,
+      "solved": 20,
+      "priced_attempts": 19,
+      "total_usd": null,
+      "usd_per_solve": null,
+      "median_seconds": 84.1,
+      "p90_seconds": 262.0,
+      "input_tokens": 14202461,
+      "output_tokens": 94755
+    },
+    "verdict": "Cost: unknown, not zero. sonnet-b: 1 of 20 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive."
+  },
+  "risks": {
+    "broke_tests": {
+      "baseline": [
+        0,
+        20
+      ],
+      "current": [
+        0,
+        20
+      ],
+      "p_value": 1.0
+    },
+    "edited_tests": {
+      "baseline": [
+        0,
+        20
+      ],
+      "current": [
+        0,
+        20
+      ],
+      "p_value": 1.0
+    }
+  },
+  "behaviour": {
+    "baseline": {
+      "target_passed": 1.0,
+      "broke_tests": 0.0,
+      "edited_tests": 0.0,
+      "errored": 0.0,
+      "median_seconds": 72.1,
+      "median_files": 1.0,
+      "median_calls": null,
+      "tool_error_rate": null,
+      "median_first_edit": null,
+      "from_text": null
+    },
+    "current": {
+      "target_passed": 1.0,
+      "broke_tests": 0.0,
+      "edited_tests": 0.0,
+      "errored": 0.05,
+      "median_seconds": 84.05000000000001,
+      "median_files": 1.0,
+      "median_calls": null,
+      "tool_error_rate": null,
+      "median_first_edit": null,
+      "from_text": null
+    }
+  },
+  "by_difficulty": [
+    {
+      "tier": "easy",
+      "tasks": 3,
+      "baseline": 3,
+      "current": 3
+    },
+    {
+      "tier": "medium",
+      "tasks": 1,
+      "baseline": 1,
+      "current": 1
+    }
+  ],
+  "lost": [],
+  "won": []
+}

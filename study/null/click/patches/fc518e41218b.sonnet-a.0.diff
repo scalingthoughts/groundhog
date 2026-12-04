@@ -1,0 +1,75 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index de129ec..cf5d6bc 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -956,6 +956,30 @@ class Context:
+         return self._parameter_source.get(name)
+ 
+ 
++def _echo_best_effort(message: t.Any = None, file: t.IO[t.Any] | None = None) -> None:
++    """Like :func:`echo`, but a late ``KeyboardInterrupt`` while writing the
++    message is swallowed instead of propagating. Used when reporting an
++    outcome that has already been decided; the message is best effort, but
++    a second Ctrl-C must not change the outcome.
++    """
++    try:
++        echo(message, file=file)
++    except KeyboardInterrupt:
++        pass
++
++
++def _exit_despite_interrupt(code: int) -> t.NoReturn:
++    """Like ``sys.exit(code)``, but retried if a ``KeyboardInterrupt`` lands
++    on the call itself. The exit code has already been decided; a late
++    Ctrl-C must not prevent it from taking effect.
++    """
++    while True:
++        try:
++            sys.exit(code)
++        except KeyboardInterrupt:
++            continue
++
++
+ class Command:
+     """Commands are the basic building block of command line interfaces in
+     Click.  A basic command handles command line parsing and might dispatch
+@@ -1561,13 +1585,16 @@ class Command:
+                     # by its truthiness/falsiness
+                     ctx.exit()
+             except (EOFError, KeyboardInterrupt) as e:
+-                echo(file=sys.stderr)
++                _echo_best_effort(file=sys.stderr)
+                 raise Abort() from e
+             except ClickException as e:
+                 if not standalone_mode:
+                     raise
+-                e.show()
+-                sys.exit(e.exit_code)
++                try:
++                    e.show()
++                except KeyboardInterrupt:
++                    pass
++                _exit_despite_interrupt(e.exit_code)
+             except OSError as e:
+                 if e.errno == errno.EPIPE:
+                     sys.stdout = t.cast(t.TextIO, _PacifyFlushWrapper(sys.stdout))
+@@ -1577,7 +1604,7 @@ class Command:
+                     raise
+         except Exit as e:
+             if standalone_mode:
+-                sys.exit(e.exit_code)
++                _exit_despite_interrupt(e.exit_code)
+             else:
+                 # in non-standalone mode, return the exit code
+                 # note that this is only reached if `self.invoke` above raises
+@@ -1591,8 +1618,8 @@ class Command:
+         except Abort:
+             if not standalone_mode:
+                 raise
+-            echo(_("Aborted!"), file=sys.stderr)
+-            sys.exit(1)
++            _echo_best_effort(_("Aborted!"), file=sys.stderr)
++            _exit_despite_interrupt(1)
+ 
+     def _main_shell_completion(
+         self,

@@ -1,0 +1,23 @@
+diff --git a/src/attr/_make.py b/src/attr/_make.py
+index 9081236..be53ced 100644
+--- a/src/attr/_make.py
++++ b/src/attr/_make.py
+@@ -1910,12 +1910,16 @@ def fields(cls):
+     .. versionchanged:: 16.2.0 Returned tuple allows accessing the fields
+        by name.
+     .. versionchanged:: 23.1.0 Add support for generic classes.
++    .. versionchanged:: 23.2.0 Allow passing an attrs instance.
+     """
+     generic_base = get_generic_base(cls)
+ 
+     if generic_base is None and not isinstance(cls, type):
+-        msg = "Passed object must be a class."
+-        raise TypeError(msg)
++        if getattr(type(cls), "__attrs_attrs__", None) is None:
++            msg = "Passed object must be a class or attrs instance."
++            raise TypeError(msg)
++
++        cls = type(cls)
+ 
+     attrs = getattr(cls, "__attrs_attrs__", None)
+ 

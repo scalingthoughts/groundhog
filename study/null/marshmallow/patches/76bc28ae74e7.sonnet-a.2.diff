@@ -1,0 +1,24 @@
+diff --git a/src/marshmallow/validate.py b/src/marshmallow/validate.py
+index 98e181a..8e68b71 100644
+--- a/src/marshmallow/validate.py
++++ b/src/marshmallow/validate.py
+@@ -138,6 +138,11 @@ class URL(Validator):
+ 
+             absolute_part = "".join(
+                 (
++                    r"(?:",
++                    # file URLs have no mandatory host part; the authority is
++                    # either empty or 'localhost', and must be followed by a path
++                    r"file://(?:localhost)?(?=/)",
++                    r"|",
+                     # scheme (e.g. 'https://', 'ftp://', etc)
+                     # this is validated separately against allowed schemes, so in the regex
+                     # we simply want to capture its existence
+@@ -150,6 +155,7 @@ class URL(Validator):
+                     "|".join(hostname_variants),
+                     r")",
+                     r"(?::\d+)?",
++                    r")",
+                 )
+             )
+             relative_part = r"(?:/?|[/?]\S+)\Z"

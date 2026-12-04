@@ -1,0 +1,43 @@
+
+              PASS RATE            95% CI
+sonnet-a          100%        68% – 100%
+sonnet-b          100%        68% – 100%
+
+change             +0%   over 8 shared tasks
+
+PAIRED TEST (exact sign-flip test on per-task solve rates)
+  sonnet-a: 100% of attempts, sonnet-b: 95%; 2 of 8 tasks differ
+  (the pass rates above are majority votes per task)
+
+  no detectable difference (p = 0.500)
+  Difference: sonnet-b -5 points against sonnet-a, but the 95% interval, -12 to +0, includes no change.
+  Interval: a bootstrap over tasks that keeps each task's repeats together.
+  With 8 tasks × 5 attempts, this run reliably detects only changes of about 34 points or more; smaller ones can hide in it.
+  To detect a change this size (-5 points) at 5 attempt(s) per task you'd need about 36 tasks; you have 8.
+
+HOW THEY WORKED  per attempt, shared tasks only
+                              sonnet-a    sonnet-b
+target tests passed               100%         95%
+broke passing tests                 0%          0%
+edited a test                       0%          0%
+harness error/timeout               2%         10%
+median time                        87s         82s
+median files touched                 1           2
+  Tool-call figures are recorded by the built-in loop only; external agents' calls are not visible to the harness.
+
+COST AND TIME  shared tasks only
+                              sonnet-a    sonnet-b
+total cost                     unknown     unknown
+cost per solved task           unknown     unknown
+median time                        87s         82s
+p90 time                          211s        224s
+input tokens                    24.82M      20.03M
+output tokens                    0.21M       0.17M
+  Cost: unknown, not zero. sonnet-a: 1 of 40 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive; sonnet-b: 4 of 40 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive.
+
+BY DIFFICULTY  solved, per tier
+            tasks      sonnet-a      sonnet-b
+easy            5           5/5           5/5
+medium          2           2/2           2/2
+hard            1           1/1           1/1
+

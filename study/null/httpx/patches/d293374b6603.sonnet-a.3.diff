@@ -1,0 +1,44 @@
+diff --git a/httpx/_urlparse.py b/httpx/_urlparse.py
+index 479c2ef..27efe3d 100644
+--- a/httpx/_urlparse.py
++++ b/httpx/_urlparse.py
+@@ -34,6 +34,11 @@ UNRESERVED_CHARACTERS = (
+ )
+ SUB_DELIMS = "!$&'()*+,;="
+ 
++# The GEN_DELIMS set is... : / ? # [ ] @
++# These do not need to be percent-quoted unless they serve as delimiters for the
++# specific component.
++WHATWG_SAFE = '`{}%|^\\"'
++
+ PERCENT_ENCODED_REGEX = re.compile("%[A-Fa-f0-9]{2}")
+ 
+ 
+@@ -182,8 +187,8 @@ def urlparse(url: str = "", **kwargs: str | None) -> ParseResult:
+ 
+     # Replace "username" and/or "password" with "userinfo".
+     if "username" in kwargs or "password" in kwargs:
+-        username = quote(kwargs.pop("username", "") or "")
+-        password = quote(kwargs.pop("password", "") or "")
++        username = quote(kwargs.pop("username", "") or "", safe=WHATWG_SAFE)
++        password = quote(kwargs.pop("password", "") or "", safe=WHATWG_SAFE)
+         kwargs["userinfo"] = f"{username}:{password}" if password else username
+ 
+     # Replace "raw_path" with "path" and "query".
+@@ -255,7 +260,7 @@ def urlparse(url: str = "", **kwargs: str | None) -> ParseResult:
+     # We end up with a parsed representation of the URL,
+     # with components that are plain ASCII bytestrings.
+     parsed_scheme: str = scheme.lower()
+-    parsed_userinfo: str = quote(userinfo, safe=SUB_DELIMS + ":")
++    parsed_userinfo: str = quote(userinfo, safe=SUB_DELIMS + WHATWG_SAFE + ":")
+     parsed_host: str = encode_host(host)
+     parsed_port: int | None = normalize_port(port, scheme)
+ 
+@@ -270,7 +275,6 @@ def urlparse(url: str = "", **kwargs: str | None) -> ParseResult:
+     # The GEN_DELIMS set is... : / ? # [ ] @
+     # These do not need to be percent-quoted unless they serve as delimiters for the
+     # specific component.
+-    WHATWG_SAFE = '`{}%|^\\"'
+ 
+     # For 'path' we need to drop ? and # from the GEN_DELIMS set.
+     parsed_path: str = quote(path, safe=SUB_DELIMS + WHATWG_SAFE + ":/[]@")

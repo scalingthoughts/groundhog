@@ -1,0 +1,21 @@
+
+Same 4 tasks, two setups
+  sonnet-a  env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch
+  sonnet-b  env GROUNDHOG_ARM=b env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch
+
+  [1/4] test on trio, fix all missing aclose related  sonnet-a solved  sonnet-b failed
+  [2/4] attr filter uses env.getattr                  sonnet-a solved  sonnet-b solved
+  [3/4] fix check for empty required block (#1858)    sonnet-a solved  sonnet-b solved
+  [4/4] make unique filter async-aware                sonnet-a solved  sonnet-b solved
+
+Verdict
+  sonnet-a solved 90% of attempts, sonnet-b 85%, on 4 tasks with repeats.
+  No clear difference: the solve rate changed on 1 of 4 tasks, which can't be told apart from luck. More tasks or --repeats would settle it.
+  Difference: sonnet-b -5 points against sonnet-a, but the 95% interval, -20 to +0, includes no change.
+  With 4 tasks × 5 attempts, this run reliably detects only changes of about 100 points or more; smaller ones can hide in it.
+  Cost: unknown, not zero. sonnet-a: 2 of 20 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive; sonnet-b: 3 of 20 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive.
+  By difficulty: easy sonnet-a 3/3, sonnet-b 3/3; hard sonnet-a 1/1, sonnet-b 0/1
+  Got worse with sonnet-b:
+    test on trio, fix all missing aclose related warni  timed out
+
+The numbers behind it: study/null/jinja/compare.txt. Patches: study/null/jinja/patches/

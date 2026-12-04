@@ -1,0 +1,53 @@
+diff --git a/rich/cells.py b/rich/cells.py
+index a35065a..624297f 100644
+--- a/rich/cells.py
++++ b/rich/cells.py
+@@ -181,22 +181,27 @@ def split_graphemes(
+     SPECIAL = {"\u200d", "\ufe0f"}
+     while index < codepoint_count:
+         if (character := text[index]) in SPECIAL:
+-            if character == "\u200d":
+-                # zero width joiner
++            if character == "\u200d" and last_measured_character:
++                # zero width joiner, joins with (and consumes) the next character
+                 index += 2
+-                if spans:
+-                    start, _end, cell_length = spans[-1]
+-                    spans[-1] = (start, index, cell_length)
++                start, _end, cell_length = spans[-1]
++                spans[-1] = (start, index, cell_length)
+             elif last_measured_character:
+                 # variation selector 16
+                 index += 1
+-                if spans:
+-                    start, _end, cell_length = spans[-1]
+-                    if last_measured_character in cell_table.narrow_to_wide:
+-                        last_measured_character = None
+-                        cell_length += 1
+-                        total_width += 1
+-                    spans[-1] = (start, index, cell_length)
++                start, _end, cell_length = spans[-1]
++                if last_measured_character in cell_table.narrow_to_wide:
++                    last_measured_character = None
++                    cell_length += 1
++                    total_width += 1
++                spans[-1] = (start, index, cell_length)
++            elif spans:
++                # zero width character with no preceding measured character,
++                # associate it with the previous grapheme
++                start, _end, cell_length = spans[-1]
++                spans[-1] = (start, index := index + 1, cell_length)
++            else:
++                spans.append((index, index := index + 1, 0))
+             continue
+ 
+         if character_width := get_character_cell_size(character, unicode_version):
+@@ -208,7 +213,7 @@ def split_graphemes(
+             start, _end, cell_length = spans[-1]
+             spans[-1] = (start, index := index + 1, cell_length)
+         else:
+-            index = index + 1
++            spans.append((index, index := index + 1, 0))
+ 
+     return (spans, total_width)
+ 

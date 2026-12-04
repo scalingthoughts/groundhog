@@ -1,0 +1,19 @@
+diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index bb6ced1..c8d8253 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -633,9 +633,11 @@ def _tempfilepager(
+     # rather than using a contextmanager here.
+     f = tempfile.NamedTemporaryFile(mode="w", delete=False)
+     try:
+-        yield t.cast(t.BinaryIO, f), encoding, color
+-        f.flush()
+-        f.close()
++        try:
++            yield t.cast(t.BinaryIO, f), encoding, color
++            f.flush()
++        finally:
++            f.close()
+         subprocess.call([str(cmd_path), f.name])
+     finally:
+         os.unlink(f.name)

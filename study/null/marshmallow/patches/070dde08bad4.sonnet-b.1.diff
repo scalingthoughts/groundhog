@@ -1,0 +1,25 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index b081b4b..98f65df 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -2074,11 +2074,20 @@ class Constant(Field[_ContantT]):
+     _CHECK_ATTRIBUTE = False
+ 
+     def __init__(self, constant: _ContantT, **kwargs: Unpack[_BaseFieldKwargs]):
++        required = kwargs.pop("required", False)
+         kwargs["load_default"] = constant
+         kwargs["dump_default"] = constant
+         super().__init__(**kwargs)
++        # The field always has a default, so missing input is never an
++        # error. Store the provided value anyway so it is reflected
++        # in introspection (e.g. ``repr`` or schema generation).
++        self.required = required
+         self.constant = constant
+ 
++    def _validate_missing(self, value: typing.Any) -> None:
++        if value is None and not self.allow_none:
++            raise self.make_error("null")
++
+     def _serialize(self, value, *args, **kwargs) -> _ContantT:
+         return self.constant
+ 

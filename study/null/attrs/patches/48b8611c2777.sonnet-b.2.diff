@@ -1,0 +1,36 @@
+diff --git a/src/attr/_make.py b/src/attr/_make.py
+index 9081236..c54a26f 100644
+--- a/src/attr/_make.py
++++ b/src/attr/_make.py
+@@ -1896,10 +1896,10 @@ def fields(cls):
+     examples).
+ 
+     Args:
+-        cls (type): Class to introspect.
++        cls (type): Class or instance to introspect.
+ 
+     Raises:
+-        TypeError: If *cls* is not a class.
++        TypeError: If *cls* is not a class or instance of an *attrs* class.
+ 
+         attrs.exceptions.NotAnAttrsClassError:
+             If *cls* is not an *attrs* class.
+@@ -1910,12 +1910,16 @@ def fields(cls):
+     .. versionchanged:: 16.2.0 Returned tuple allows accessing the fields
+        by name.
+     .. versionchanged:: 23.1.0 Add support for generic classes.
++    .. versionchanged:: 25.4.0 Accept instances of *attrs* classes.
+     """
+     generic_base = get_generic_base(cls)
+ 
+     if generic_base is None and not isinstance(cls, type):
+-        msg = "Passed object must be a class."
+-        raise TypeError(msg)
++        if hasattr(cls.__class__, "__attrs_attrs__"):
++            cls = cls.__class__
++        else:
++            msg = "Passed object must be a class or attrs instance."
++            raise TypeError(msg)
+ 
+     attrs = getattr(cls, "__attrs_attrs__", None)
+ 

@@ -1,0 +1,47 @@
+
+              PASS RATE            95% CI
+sonnet-a          100%        51% – 100%
+sonnet-b           75%         30% – 95%
+
+change            -25%   over 4 shared tasks
+
+PAIRED TEST (exact sign-flip test on per-task solve rates)
+  sonnet-a: 90% of attempts, sonnet-b: 85%; 1 of 4 tasks differ
+  (the pass rates above are majority votes per task)
+
+  no detectable difference (p = 1.000)
+  Difference: sonnet-b -5 points against sonnet-a, but the 95% interval, -20 to +0, includes no change.
+  Interval: a bootstrap over tasks that keeps each task's repeats together.
+
+  Only 1 tasks differ between the conditions. That is too few to detect anything but a very large effect — treat a null result here as 'we do not know', not 'no difference'.
+  With 4 tasks × 5 attempts, this run reliably detects only changes of about 100 points or more; smaller ones can hide in it.
+  To detect a change this size (-5 points) at 5 attempt(s) per task you'd need about 37 tasks; you have 4.
+
+HOW THEY WORKED  per attempt, shared tasks only
+                              sonnet-a    sonnet-b
+target tests passed                90%         85%
+broke passing tests                 0%          0%
+edited a test                       0%          0%
+harness error/timeout              10%         15%
+median time                        56s         52s
+median files touched                 1           1
+  Tool-call figures are recorded by the built-in loop only; external agents' calls are not visible to the harness.
+
+COST AND TIME  shared tasks only
+                              sonnet-a    sonnet-b
+total cost                     unknown     unknown
+cost per solved task           unknown     unknown
+median time                        56s         52s
+p90 time                          374s        901s
+input tokens                    11.22M      11.78M
+output tokens                    0.10M       0.11M
+  Cost: unknown, not zero. sonnet-a: 2 of 20 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive; sonnet-b: 3 of 20 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive.
+
+BY DIFFICULTY  solved, per tier
+            tasks      sonnet-a      sonnet-b
+easy            3           3/3           3/3
+hard            1           1/1           0/1
+
+solved by sonnet-a, not sonnet-b  (why the other side failed)
+  test on trio, fix all missing aclose related  timed out
+

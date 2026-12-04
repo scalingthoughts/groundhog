@@ -1,0 +1,44 @@
+
+              PASS RATE            95% CI
+sonnet-a          100%        68% – 100%
+sonnet-b          100%        68% – 100%
+
+change             +0%   over 8 shared tasks
+
+PAIRED TEST (exact sign-flip test on per-task solve rates)
+  sonnet-a: 98% of attempts, sonnet-b: 100%; 1 of 8 tasks differ
+  (the pass rates above are majority votes per task)
+
+  no detectable difference (p = 1.000)
+  Difference: sonnet-b +3 points against sonnet-a, but the 95% interval, +0 to +10, includes no change.
+  Interval: a bootstrap over tasks that keeps each task's repeats together.
+  With 8 tasks × 5 attempts, this run reliably detects only changes of about 34 points or more; smaller ones can hide in it.
+  To detect a change this size (+3 points) at 5 attempt(s) per task you'd need about 69 tasks; you have 8.
+
+HOW THEY WORKED  per attempt, shared tasks only
+                              sonnet-a    sonnet-b
+target tests passed                98%        100%
+broke passing tests                 2%          0%
+edited a test                       0%          0%
+harness error/timeout               2%          0%
+median time                        56s         72s
+median files touched                 1           1
+  broke other tests: sonnet-a 1/40 (0%–13%), sonnet-b 0/40 (0%–9%), paired p = 1.00
+  Tool-call figures are recorded by the built-in loop only; external agents' calls are not visible to the harness.
+
+COST AND TIME  shared tasks only
+                              sonnet-a    sonnet-b
+total cost                     unknown      $14.04
+cost per solved task           unknown       $0.35
+median time                        56s         72s
+p90 time                          332s        477s
+input tokens                    28.21M      32.41M
+output tokens                    0.24M       0.28M
+  Cost: unknown, not zero. sonnet-a: 1 of 40 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive.
+
+BY DIFFICULTY  solved, per tier
+            tasks      sonnet-a      sonnet-b
+easy            4           4/4           4/4
+medium          3           3/3           3/3
+hard            1           1/1           1/1
+

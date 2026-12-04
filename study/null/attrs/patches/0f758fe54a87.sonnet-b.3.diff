@@ -1,0 +1,69 @@
+diff --git a/src/attr/_make.py b/src/attr/_make.py
+index 4b32d6a..c90bbe8 100644
+--- a/src/attr/_make.py
++++ b/src/attr/_make.py
+@@ -2581,7 +2581,7 @@ class Attribute:
+             False,
+             ca.metadata,
+             type,
+-            ca.converter,
++            ca._converter,
+             kw_only if ca.kw_only is None else ca.kw_only,
+             ca.eq,
+             ca.eq_key,
+@@ -2703,10 +2703,10 @@ class _CountingAttr:
+     """
+ 
+     __slots__ = (
++        "_converter",
+         "_default",
+         "_validator",
+         "alias",
+-        "converter",
+         "counter",
+         "eq",
+         "eq_key",
+@@ -2794,7 +2794,7 @@ class _CountingAttr:
+         self.counter = _CountingAttr.cls_counter
+         self._default = default
+         self._validator = validator
+-        self.converter = converter
++        self._converter = converter
+         self.repr = repr
+         self.eq = eq
+         self.eq_key = eq_key
+@@ -2840,6 +2840,34 @@ class _CountingAttr:
+ 
+         return meth
+ 
++    def converter(self, meth):
++        """
++        Decorator that adds *meth* as a converter.
++
++        *meth* is called with the partially initialized instance, the
++        field, and the raw value, in that order, and must return the
++        converted value.
++
++        If a converter has already been set, the new one is run after the
++        existing one, composed using `pipe`.
++
++        Returns *meth* unchanged.
++
++        .. versionadded:: 25.4.0
++        """
++
++        def convert(value, instance, field):
++            return meth(instance, field, value)
++
++        wrapped = Converter(convert, takes_self=True, takes_field=True)
++
++        if self._converter is None:
++            self._converter = wrapped
++        else:
++            self._converter = pipe(self._converter, wrapped)
++
++        return meth
++
+ 
+ _CountingAttr = _add_eq(_add_repr(_CountingAttr))
+ 

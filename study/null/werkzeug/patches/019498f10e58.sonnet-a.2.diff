@@ -1,0 +1,26 @@
+diff --git a/src/werkzeug/wrappers/response.py b/src/werkzeug/wrappers/response.py
+index bfe56f9..42e6d99 100644
+--- a/src/werkzeug/wrappers/response.py
++++ b/src/werkzeug/wrappers/response.py
+@@ -2,6 +2,7 @@ from __future__ import annotations
+ 
+ import json
+ import typing as t
++import warnings
+ from http import HTTPStatus
+ from urllib.parse import urljoin
+ 
+@@ -481,6 +482,13 @@ class Response(_SansIOResponse):
+             location = iri_to_uri(location)
+ 
+             if self.autocorrect_location_header:
++                warnings.warn(
++                    "'autocorrect_location_header' is deprecated and will be removed"
++                    " in Werkzeug 3.0. Set 'Response.autocorrect_location_header ="
++                    " False' to opt in to the new behavior now.",
++                    DeprecationWarning,
++                    stacklevel=2,
++                )
+                 # Make the location header an absolute URL.
+                 current_url = get_current_url(environ, strip_querystring=True)
+                 current_url = iri_to_uri(current_url)

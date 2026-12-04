@@ -1,0 +1,44 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Add instance support to attrs.fiel              PASS    87.2s  
+sonnet-b                         r2 [1/1] Add instance support to attrs.fiel              PASS    72.4s  
+sonnet-b                         r3 [1/1] Add instance support to attrs.fiel              PASS    80.9s  
+sonnet-b                         r4 [1/1] Add instance support to attrs.fiel              PASS   209.7s  
+sonnet-b                         r5 [1/1] Add instance support to attrs.fiel              PASS   119.9s  
+                                 -> 5/5
+
+5 attempts -> study/null/attrs/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Expose converter as a decorator (#              PASS   546.7s  
+sonnet-b                         r2 [1/1] Expose converter as a decorator (#              PASS   904.4s  agent timed out after 900s
+sonnet-b                         r3 [1/1] Expose converter as a decorator (#              PASS   250.5s  
+sonnet-b                         r4 [1/1] Expose converter as a decorator (#              PASS   262.0s  
+sonnet-b                         r5 [1/1] Expose converter as a decorator (#              PASS   192.6s  
+                                 -> 5/5
+
+5 attempts -> study/null/attrs/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Fix message passing in frozen erro              PASS    93.8s  
+sonnet-b                         r2 [1/1] Fix message passing in frozen erro              PASS    52.2s  
+sonnet-b                         r3 [1/1] Fix message passing in frozen erro              PASS    47.5s  
+sonnet-b                         r4 [1/1] Fix message passing in frozen erro              PASS    48.1s  
+sonnet-b                         r5 [1/1] Fix message passing in frozen erro              PASS   146.2s  
+                                 -> 5/5
+
+5 attempts -> study/null/attrs/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] update ruff                                     PASS    29.8s  
+sonnet-b                         r2 [1/1] update ruff                                     PASS    32.1s  
+sonnet-b                         r3 [1/1] update ruff                                     PASS    27.7s  
+sonnet-b                         r4 [1/1] update ruff                                     PASS    28.7s  
+sonnet-b                         r5 [1/1] update ruff                                     PASS    26.8s  
+                                 -> 5/5
+
+5 attempts -> study/null/attrs/sonnet-b.jsonl

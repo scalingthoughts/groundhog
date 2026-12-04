@@ -1,0 +1,50 @@
+diff --git a/src/jinja2/async_utils.py b/src/jinja2/async_utils.py
+index e65219e..128d5a1 100644
+--- a/src/jinja2/async_utils.py
++++ b/src/jinja2/async_utils.py
+@@ -67,15 +67,39 @@ async def auto_await(value: t.Union[t.Awaitable["V"], "V"]) -> "V":
+     return t.cast("V", value)
+ 
+ 
+-async def auto_aiter(
++class _IteratorToAsyncIterator(t.Generic[V]):
++    """Wrap a synchronous iterator in the async iterator protocol
++    without creating a native async generator. Native async
++    generators register themselves with the running async framework
++    (via ``sys.set_asyncgen_hooks``) so that they can be finalized if
++    they're garbage collected before being exhausted. Frameworks like
++    trio treat an unclosed async generator as a bug and warn loudly,
++    even though there's nothing to clean up here since no resources
++    besides the wrapped sync iterator are held.
++    """
++
++    __slots__ = ("_iterator",)
++
++    def __init__(self, iterable: "t.Iterable[V]") -> None:
++        self._iterator = iter(iterable)
++
++    def __aiter__(self) -> "_IteratorToAsyncIterator[V]":
++        return self
++
++    async def __anext__(self) -> V:
++        try:
++            return next(self._iterator)
++        except StopIteration as e:
++            raise StopAsyncIteration from e
++
++
++def auto_aiter(
+     iterable: "t.Union[t.AsyncIterable[V], t.Iterable[V]]",
+ ) -> "t.AsyncIterator[V]":
+     if hasattr(iterable, "__aiter__"):
+-        async for item in t.cast("t.AsyncIterable[V]", iterable):
+-            yield item
+-    else:
+-        for item in iterable:
+-            yield item
++        return t.cast("t.AsyncIterable[V]", iterable).__aiter__()
++
++    return _IteratorToAsyncIterator(iterable)
+ 
+ 
+ async def auto_to_list(

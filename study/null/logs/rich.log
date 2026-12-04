@@ -1,0 +1,18 @@
+
+Same 4 tasks, two setups
+  sonnet-a  env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch
+  sonnet-b  env GROUNDHOG_ARM=b env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch
+
+  [1/4] Handle unusual __qualname__ in inspect        sonnet-a solved  sonnet-b solved
+  [2/4] TTY_INTERACTIVE env var                       sonnet-a solved  sonnet-b solved
+  [3/4] test cases                                    sonnet-a solved  sonnet-b solved
+  [4/4] empty live                                    sonnet-a solved  sonnet-b solved
+
+Verdict
+  sonnet-a solved 100% of attempts, sonnet-b 100%, on 4 tasks with repeats.
+  They solved exactly the same tasks: no difference to find.
+  With 4 tasks × 5 attempts, this run reliably detects only changes of about 99 points or more; smaller ones can hide in it.
+  Same tasks solved; sonnet-b at about the same cost per solve ($0.27 vs $0.29).
+  By difficulty: easy sonnet-a 2/2, sonnet-b 2/2; medium sonnet-a 2/2, sonnet-b 2/2
+
+The numbers behind it: study/null/rich/compare.txt. Patches: study/null/rich/patches/

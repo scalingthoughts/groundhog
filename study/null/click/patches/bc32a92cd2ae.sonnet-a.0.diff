@@ -1,0 +1,79 @@
+diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index 4f8c091..989423d 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -8,7 +8,6 @@ from __future__ import annotations
+ 
+ import collections.abc as cabc
+ import contextlib
+-import io
+ import math
+ import os
+ import shlex
+@@ -28,24 +27,11 @@ from ._compat import strip_ansi
+ from ._compat import term_len
+ from ._compat import WIN
+ from .exceptions import ClickException
+-from .utils import _KeepOpenFile
+ from .utils import echo
+ 
+ V = t.TypeVar("V")
+ 
+ 
+-class _BufferedTextPagerStream(t.Protocol):
+-    buffer: t.BinaryIO
+-
+-
+-def _has_binary_buffer(
+-    stream: t.BinaryIO | t.TextIO,
+-) -> t.TypeGuard[_BufferedTextPagerStream]:
+-    # TextIO is wider than TextIOWrapper; text-only streams such as StringIO
+-    # are valid TextIO values but do not expose a binary buffer to wrap.
+-    return getattr(stream, "buffer", None) is not None
+-
+-
+ if os.name == "nt":
+     BEFORE_BAR = "\r"
+     AFTER_BAR = "\n"
+@@ -394,20 +380,36 @@ class ProgressBar(t.Generic[V]):
+             self.render_progress()
+ 
+ 
+-class MaybeStripAnsi(io.TextIOWrapper):
+-    def __init__(self, stream: t.IO[bytes], *, color: bool, **kwargs: t.Any):
+-        super().__init__(stream, **kwargs)
++class _PagerWriter:
++    """Wraps the text stream handed back by a paging strategy so ANSI color
++    codes are stripped consistently, regardless of whether the stream is a
++    pipe, a temp file, or a borrowed stdout.
++
++    ``close()`` only flushes: each pager strategy (:func:`_pipepager`,
++    :func:`_tempfilepager`, :func:`_nullpager`) owns its stream's lifecycle
++    and closes it itself where appropriate, rather than delegating that to
++    this wrapper.
++    """
++
++    def __init__(self, stream: t.TextIO, color: bool) -> None:
++        self.stream = stream
+         self.color = color
+ 
+     def write(self, text: str) -> int:
+         if not self.color:
+             text = strip_ansi(text)
+-        return super().write(text)
++        return self.stream.write(text)
++
++    def flush(self) -> None:
++        self.stream.flush()
++
++    def close(self) -> None:
++        self.flush()
+ 
+ 
+ def _pager_contextmanager(
+     color: bool | None = None,
+-) -> t.ContextManager[tuple[t.BinaryIO | t.TextIO, str, bool]]:
++) -> t.ContextManager[tuple[t.TextIO, bool]]:
+     """Decide what method to use for paging through text."""
+     stdout = _default_text_stdout()
+ 

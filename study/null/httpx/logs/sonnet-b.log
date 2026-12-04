@@ -1,0 +1,88 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Handle empty zstd responses (#3412              PASS    27.6s  
+sonnet-b                         r2 [1/1] Handle empty zstd responses (#3412              PASS    27.5s  
+sonnet-b                         r3 [1/1] Handle empty zstd responses (#3412              PASS    28.6s  
+sonnet-b                         r4 [1/1] Handle empty zstd responses (#3412              PASS    30.3s  
+sonnet-b                         r5 [1/1] Handle empty zstd responses (#3412              PASS    29.7s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] add socks5h proxy support (#3178)               PASS   223.6s  
+sonnet-b                         r2 [1/1] add socks5h proxy support (#3178)               PASS    77.5s  
+sonnet-b                         r3 [1/1] add socks5h proxy support (#3178)               PASS    80.6s  
+sonnet-b                         r4 [1/1] add socks5h proxy support (#3178)               PASS    46.1s  
+sonnet-b                         r5 [1/1] add socks5h proxy support (#3178)               PASS   113.7s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] made dependencies on certifi and h              PASS   902.5s  agent timed out after 900s
+sonnet-b                         r2 [1/1] made dependencies on certifi and h              PASS   171.5s  
+sonnet-b                         r3 [1/1] made dependencies on certifi and h              PASS   902.0s  agent timed out after 900s
+sonnet-b                         r4 [1/1] made dependencies on certifi and h              PASS   165.7s  
+sonnet-b                         r5 [1/1] made dependencies on certifi and h              PASS   138.1s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Just use default `safe=...` charac              PASS    82.4s  
+sonnet-b                         r2 [1/1] Just use default `safe=...` charac              PASS    86.6s  
+sonnet-b                         r3 [1/1] Just use default `safe=...` charac              PASS    51.7s  
+sonnet-b                         r4 [1/1] Just use default `safe=...` charac              PASS   110.3s  
+sonnet-b                         r5 [1/1] Just use default `safe=...` charac              PASS    74.6s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Review urlescape percent-safe set,              PASS   150.9s  
+sonnet-b                         r2 [1/1] Review urlescape percent-safe set,              ERROR  901.7s  agent timed out after 900s
+sonnet-b                         r3 [1/1] Review urlescape percent-safe set,              PASS   175.8s  
+sonnet-b                         r4 [1/1] Review urlescape percent-safe set,              PASS   156.9s  
+sonnet-b                         r5 [1/1] Review urlescape percent-safe set,              PASS   148.7s  
+                                 -> 4/5
+
+5 attempts -> study/null/httpx/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Review URL percent escaping sets,               PASS    99.5s  
+sonnet-b                         r2 [1/1] Review URL percent escaping sets,               ERROR  901.7s  agent timed out after 900s
+sonnet-b                         r3 [1/1] Review URL percent escaping sets,               PASS   172.1s  
+sonnet-b                         r4 [1/1] Review URL percent escaping sets,               PASS   209.4s  
+sonnet-b                         r5 [1/1] Review URL percent escaping sets,               PASS   117.6s  
+                                 -> 4/5
+
+5 attempts -> study/null/httpx/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Ensure JSON representation is comp              PASS    19.2s  
+sonnet-b                         r2 [1/1] Ensure JSON representation is comp              PASS    32.1s  
+sonnet-b                         r3 [1/1] Ensure JSON representation is comp              PASS    35.8s  
+sonnet-b                         r4 [1/1] Ensure JSON representation is comp              PASS    21.3s  
+sonnet-b                         r5 [1/1] Ensure JSON representation is comp              PASS    28.4s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Improve InvalidURL error message.               PASS    28.2s  
+sonnet-b                         r2 [1/1] Improve InvalidURL error message.               PASS    32.1s  
+sonnet-b                         r3 [1/1] Improve InvalidURL error message.               PASS    33.9s  
+sonnet-b                         r4 [1/1] Improve InvalidURL error message.               PASS    23.7s  
+sonnet-b                         r5 [1/1] Improve InvalidURL error message.               PASS    28.8s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-b.jsonl

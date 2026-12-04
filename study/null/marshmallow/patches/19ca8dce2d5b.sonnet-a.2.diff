@@ -1,0 +1,13 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index 5d3d64a..29cd2e5 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -2069,6 +2069,8 @@ class Constant(Field[_ContantT]):
+         self.constant = constant
+         self.load_default = constant
+         self.dump_default = constant
++        if constant is None and kwargs.get("allow_none") is None:
++            self.allow_none = True
+ 
+     def _serialize(self, value, *args, **kwargs) -> _ContantT:
+         return self.constant

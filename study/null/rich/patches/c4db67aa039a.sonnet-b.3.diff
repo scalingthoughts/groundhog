@@ -1,0 +1,55 @@
+diff --git a/rich/cells.py b/rich/cells.py
+index a35065a..b9d1b45 100644
+--- a/rich/cells.py
++++ b/rich/cells.py
+@@ -181,22 +181,29 @@ def split_graphemes(
+     SPECIAL = {"\u200d", "\ufe0f"}
+     while index < codepoint_count:
+         if (character := text[index]) in SPECIAL:
++            start_index = index
++            width_delta = 0
+             if character == "\u200d":
+                 # zero width joiner
+                 index += 2
+-                if spans:
+-                    start, _end, cell_length = spans[-1]
+-                    spans[-1] = (start, index, cell_length)
+-            elif last_measured_character:
++            else:
+                 # variation selector 16
+                 index += 1
+-                if spans:
+-                    start, _end, cell_length = spans[-1]
+-                    if last_measured_character in cell_table.narrow_to_wide:
+-                        last_measured_character = None
+-                        cell_length += 1
+-                        total_width += 1
+-                    spans[-1] = (start, index, cell_length)
++                if (
++                    last_measured_character
++                    and last_measured_character in cell_table.narrow_to_wide
++                ):
++                    width_delta = 1
++                last_measured_character = None
++            end_index = min(index, codepoint_count)
++            if spans:
++                start, _end, cell_length = spans[-1]
++                spans[-1] = (start, end_index, cell_length + width_delta)
++            else:
++                # No preceding character to associate with, but the span
++                # must still account for the codepoints consumed
++                spans.append((start_index, end_index, width_delta))
++            total_width += width_delta
+             continue
+ 
+         if character_width := get_character_cell_size(character, unicode_version):
+@@ -208,7 +215,8 @@ def split_graphemes(
+             start, _end, cell_length = spans[-1]
+             spans[-1] = (start, index := index + 1, cell_length)
+         else:
+-            index = index + 1
++            # zero width character with nothing to associate with yet
++            spans.append((index, index := index + 1, 0))
+ 
+     return (spans, total_width)
+ 

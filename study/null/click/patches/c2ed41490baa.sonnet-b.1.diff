@@ -1,0 +1,29 @@
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 19fae4a..d88a6e3 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -751,9 +751,24 @@ class CliRunner:
+             directory. If given, the created directory is not removed
+             when exiting.
+ 
++        .. deprecated:: 8.5.0
++            Will be removed in Click 9.0. Changing the current working
++            directory is not thread-safe. Use ``tempfile.TemporaryDirectory``
++            and pass absolute paths to the command instead.
++
+         .. versionchanged:: 8.0
+             Added the ``temp_dir`` parameter.
+         """
++        import warnings
++
++        warnings.warn(
++            "'isolated_filesystem' is deprecated and will be removed in"
++            " Click 9.0. Changing the current working directory is not"
++            " thread-safe. Use 'tempfile.TemporaryDirectory' and pass"
++            " absolute paths to the command instead.",
++            DeprecationWarning,
++            stacklevel=2,
++        )
+         cwd = os.getcwd()
+         dt = tempfile.mkdtemp(dir=temp_dir)
+         os.chdir(dt)

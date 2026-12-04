@@ -1,0 +1,20 @@
+diff --git a/src/werkzeug/routing/matcher.py b/src/werkzeug/routing/matcher.py
+index 5c9c52d..c1ea44a 100644
+--- a/src/werkzeug/routing/matcher.py
++++ b/src/werkzeug/routing/matcher.py
+@@ -136,8 +136,14 @@ class StateMachineMatcher:
+                         if suffix == "/":
+                             remaining = [""]
+ 
++                    def _group_sort_key(entry):
++                        key = entry[0]
++                        if key.startswith("__werkzeug_"):
++                            return (0, int(key.rsplit("_", 1)[-1]))
++                        return (1, key)
++
+                     converter_groups = sorted(
+-                        match.groupdict().items(), key=lambda entry: entry[0]
++                        match.groupdict().items(), key=_group_sort_key
+                     )
+                     groups = [
+                         value

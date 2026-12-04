@@ -1,0 +1,26 @@
+diff --git a/src/marshmallow/validate.py b/src/marshmallow/validate.py
+index 98e181a..5e62267 100644
+--- a/src/marshmallow/validate.py
++++ b/src/marshmallow/validate.py
+@@ -182,6 +182,10 @@ class URL(Validator):
+ 
+     _regex = RegexMemoizer()
+ 
++    # file URLs have no authority component (RFC 8089), so they don't fit the
++    # generic scheme://netloc/path shape handled by the regex generator above.
++    _file_url_regex = re.compile(r"^file://(?:localhost)?/\S*\Z", re.IGNORECASE)
++
+     default_message = "Not a valid URL."
+     default_schemes = {"http", "https", "ftp", "ftps"}
+ 
+@@ -220,6 +224,10 @@ class URL(Validator):
+             scheme = value.split("://")[0].lower()
+             if scheme not in self.schemes:
+                 raise ValidationError(message)
++            if scheme == "file":
++                if not self._file_url_regex.search(value):
++                    raise ValidationError(message)
++                return value
+ 
+         regex = self._regex(
+             relative=self.relative, absolute=self.absolute, require_tld=self.require_tld

@@ -1,0 +1,44 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Fix Constant field rejecting None               PASS    48.9s  
+sonnet-a                         r2 [1/1] Fix Constant field rejecting None               PASS    37.7s  
+sonnet-a                         r3 [1/1] Fix Constant field rejecting None               PASS    56.3s  
+sonnet-a                         r4 [1/1] Fix Constant field rejecting None               PASS    34.7s  
+sonnet-a                         r5 [1/1] Fix Constant field rejecting None               PASS    42.4s  
+                                 -> 5/5
+
+5 attempts -> study/null/marshmallow/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Fix Constant field with required=T              PASS    65.4s  
+sonnet-a                         r2 [1/1] Fix Constant field with required=T              PASS   120.9s  
+sonnet-a                         r3 [1/1] Fix Constant field with required=T              PASS   109.0s  
+sonnet-a                         r4 [1/1] Fix Constant field with required=T              PASS    85.3s  
+sonnet-a                         r5 [1/1] Fix Constant field with required=T              PASS    84.8s  
+                                 -> 5/5
+
+5 attempts -> study/null/marshmallow/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Fix Enum field by-name lookup to o              PASS    19.6s  
+sonnet-a                         r2 [1/1] Fix Enum field by-name lookup to o              PASS    31.9s  
+sonnet-a                         r3 [1/1] Fix Enum field by-name lookup to o              PASS    23.5s  
+sonnet-a                         r4 [1/1] Fix Enum field by-name lookup to o              PASS    19.7s  
+sonnet-a                         r5 [1/1] Fix Enum field by-name lookup to o              PASS    30.7s  
+                                 -> 5/5
+
+5 attempts -> study/null/marshmallow/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] fix: add `file` handling to URL fi              PASS   120.7s  
+sonnet-a                         r2 [1/1] fix: add `file` handling to URL fi              PASS   115.9s  
+sonnet-a                         r3 [1/1] fix: add `file` handling to URL fi              PASS    97.8s  
+sonnet-a                         r4 [1/1] fix: add `file` handling to URL fi              PASS   100.0s  
+sonnet-a                         r5 [1/1] fix: add `file` handling to URL fi              PASS   115.2s  
+                                 -> 5/5
+
+5 attempts -> study/null/marshmallow/sonnet-a.jsonl

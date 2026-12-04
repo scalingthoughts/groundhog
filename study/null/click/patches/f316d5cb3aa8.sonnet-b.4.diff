@@ -1,0 +1,15 @@
+diff --git a/src/click/_termui_impl.py b/src/click/_termui_impl.py
+index d4912ee..143274c 100644
+--- a/src/click/_termui_impl.py
++++ b/src/click/_termui_impl.py
+@@ -342,7 +342,9 @@ class ProgressBar(t.Generic[V]):
+ 
+         self._completed_intervals += n_steps
+ 
+-        if self._completed_intervals >= self.update_min_steps:
++        if self._completed_intervals >= self.update_min_steps or (
++            self.length is not None and self.pos + self._completed_intervals >= self.length
++        ):
+             self.make_step(self._completed_intervals)
+             self.render_progress()
+             self._completed_intervals = 0

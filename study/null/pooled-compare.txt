@@ -1,0 +1,55 @@
+
+              PASS RATE            95% CI
+sonnet-a          100%        90% – 100%
+sonnet-b           97%        86% – 100%
+
+change             -3%   over 36 shared tasks
+
+PAIRED TEST (exact sign-flip test on per-task solve rates)
+  sonnet-a: 98% of attempts, sonnet-b: 97%; 4 of 36 tasks differ
+  (the pass rates above are majority votes per task)
+
+  no detectable difference (p = 0.625)
+  Difference: sonnet-b -1 points against sonnet-a, but the 95% interval, -3 to +1, includes no change.
+  Interval: a bootstrap over tasks that keeps each task's repeats together.
+  With 36 tasks × 5 attempts, this run reliably detects only changes of about 5 points or more; smaller ones can hide in it.
+  To detect a change this size (-1 points) at 5 attempt(s) per task you'd need about 289 tasks; you have 36.
+
+HOW THEY WORKED  per attempt, shared tasks only
+                              sonnet-a    sonnet-b
+target tests passed                98%         97%
+broke passing tests                 1%          0%
+edited a test                       0%          0%
+harness error/timeout               2%          4%
+median time                        66s         69s
+median files touched                 1           1
+  broke other tests: sonnet-a 1/180 (0%–3%), sonnet-b 0/180 (0%–2%), paired p = 1.00
+  Tool-call figures here are the built-in loop's; an external agent's appear under BEHAVIOUR when it streams its events (the claude-code preset does).
+
+COST AND TIME  shared tasks only
+                              sonnet-a    sonnet-b
+total cost                     unknown     unknown
+cost per solved task           unknown     unknown
+median time                        66s         69s
+p90 time                          246s        433s
+input tokens                   103.64M     105.82M
+output tokens                    0.92M       0.93M
+  Cost: unknown, not zero. sonnet-a: 4 of 180 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive; sonnet-b: 8 of 180 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive.
+
+BEHAVIOUR (secondary)  paired over shared tasks; not part of the verdict
+                                sonnet-a  sonnet-b   difference (95% CI)          tasks
+broke other tests                     1%        0%   -1 pts (-2 to +0)               36
+files touched                        1.2       1.2   +0.0 (-0.1 to +0.1)             36
+minutes                              1.9       2.6   +0.6 (+0.3 to +1.1)             36  !
+  Secondary: solve rate is the verdict. '!' marks a difference whose 95% interval excludes
+  zero and whose p stays below 0.05 after Holm correction over 3 comparison(s).
+
+BY DIFFICULTY  solved, per tier
+            tasks      sonnet-a      sonnet-b
+easy           25         25/25         25/25
+medium          8           8/8           8/8
+hard            3           3/3           2/3
+
+solved by sonnet-a, not sonnet-b  (why the other side failed)
+  test on trio, fix all missing aclose related  timed out
+

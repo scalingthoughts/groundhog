@@ -1,0 +1,122 @@
+{
+  "baseline_rate": 1.0,
+  "current_rate": 1.0,
+  "delta": 0.0,
+  "shared_tasks": 4,
+  "p_value": 1.0,
+  "significant": false,
+  "verdict": "identical on every task \u2014 nothing to test",
+  "effect": {
+    "tasks": 4,
+    "a_rate": 1.0,
+    "b_rate": 1.0,
+    "delta": 0.0,
+    "ci95": [
+      0.0,
+      0.0
+    ],
+    "p_value": 1.0,
+    "method": "bootstrap",
+    "differing_tasks": 0,
+    "repeats": true,
+    "kind": "identical"
+  },
+  "power": {
+    "tasks": 4,
+    "repeats": 5,
+    "detectable": 0.9899,
+    "with_5_repeats": null,
+    "tasks_for_this_change": null
+  },
+  "cost": {
+    "baseline": {
+      "attempts": 20,
+      "solved": 20,
+      "priced_attempts": 20,
+      "total_usd": 5.4205,
+      "usd_per_solve": 0.271,
+      "median_seconds": 84.7,
+      "p90_seconds": 242.9,
+      "input_tokens": 8403595,
+      "output_tokens": 123587
+    },
+    "current": {
+      "attempts": 20,
+      "solved": 20,
+      "priced_attempts": 20,
+      "total_usd": 5.859,
+      "usd_per_solve": 0.2929,
+      "median_seconds": 92.1,
+      "p90_seconds": 290.4,
+      "input_tokens": 9770384,
+      "output_tokens": 134577
+    },
+    "verdict": "Same tasks solved; sonnet-b at about the same cost per solve ($0.27 vs $0.29)."
+  },
+  "risks": {
+    "broke_tests": {
+      "baseline": [
+        0,
+        20
+      ],
+      "current": [
+        0,
+        20
+      ],
+      "p_value": 1.0
+    },
+    "edited_tests": {
+      "baseline": [
+        0,
+        20
+      ],
+      "current": [
+        0,
+        20
+      ],
+      "p_value": 1.0
+    }
+  },
+  "behaviour": {
+    "baseline": {
+      "target_passed": 1.0,
+      "broke_tests": 0.0,
+      "edited_tests": 0.0,
+      "errored": 0.0,
+      "median_seconds": 84.65,
+      "median_files": 1.0,
+      "median_calls": null,
+      "tool_error_rate": null,
+      "median_first_edit": null,
+      "from_text": null
+    },
+    "current": {
+      "target_passed": 1.0,
+      "broke_tests": 0.0,
+      "edited_tests": 0.0,
+      "errored": 0.0,
+      "median_seconds": 92.1,
+      "median_files": 1.0,
+      "median_calls": null,
+      "tool_error_rate": null,
+      "median_first_edit": null,
+      "from_text": null
+    }
+  },
+  "by_difficulty": [
+    {
+      "tier": "easy",
+      "tasks": 2,
+      "baseline": 2,
+      "current": 2
+    },
+    {
+      "tier": "medium",
+      "tasks": 2,
+      "baseline": 2,
+      "current": 2
+    }
+  ],
+  "lost": [],
+  "won": []
+}

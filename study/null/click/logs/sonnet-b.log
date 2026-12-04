@@ -1,0 +1,88 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Fix race condition on `KeyboardInt              PASS   197.9s  
+sonnet-b                         r2 [1/1] Fix race condition on `KeyboardInt              PASS   115.9s  
+sonnet-b                         r3 [1/1] Fix race condition on `KeyboardInt              PASS   894.9s  
+sonnet-b                         r4 [1/1] Fix race condition on `KeyboardInt              PASS   156.7s  
+sonnet-b                         r5 [1/1] Fix race condition on `KeyboardInt              PASS   112.8s  
+                                 -> 5/5
+
+5 attempts -> study/null/click/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Fix `copy`, `deepcopy` and `pickle              PASS    45.0s  
+sonnet-b                         r2 [1/1] Fix `copy`, `deepcopy` and `pickle              PASS    53.4s  
+sonnet-b                         r3 [1/1] Fix `copy`, `deepcopy` and `pickle              PASS   476.8s  
+sonnet-b                         r4 [1/1] Fix `copy`, `deepcopy` and `pickle              PASS    56.1s  
+sonnet-b                         r5 [1/1] Fix `copy`, `deepcopy` and `pickle              PASS   442.0s  
+                                 -> 5/5
+
+5 attempts -> study/null/click/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Forwards all user's parameters set              PASS    74.2s  
+sonnet-b                         r2 [1/1] Forwards all user's parameters set              PASS   270.0s  
+sonnet-b                         r3 [1/1] Forwards all user's parameters set              PASS   422.2s  
+sonnet-b                         r4 [1/1] Forwards all user's parameters set              PASS   719.3s  
+sonnet-b                         r5 [1/1] Forwards all user's parameters set              PASS   108.6s  
+                                 -> 5/5
+
+5 attempts -> study/null/click/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Refactor pager stream handling; dr              PASS   596.1s  
+sonnet-b                         r2 [1/1] Refactor pager stream handling; dr              PASS   309.5s  
+sonnet-b                         r3 [1/1] Refactor pager stream handling; dr              PASS   685.1s  
+sonnet-b                         r4 [1/1] Refactor pager stream handling; dr              PASS   433.3s  
+sonnet-b                         r5 [1/1] Refactor pager stream handling; dr              PASS   264.2s  
+                                 -> 5/5
+
+5 attempts -> study/null/click/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Close the pager temp file before u              PASS    24.7s  
+sonnet-b                         r2 [1/1] Close the pager temp file before u              PASS    27.7s  
+sonnet-b                         r3 [1/1] Close the pager temp file before u              PASS    29.3s  
+sonnet-b                         r4 [1/1] Close the pager temp file before u              PASS    29.4s  
+sonnet-b                         r5 [1/1] Close the pager temp file before u              PASS    25.5s  
+                                 -> 5/5
+
+5 attempts -> study/null/click/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Land the progress bar on its final              PASS    99.0s  
+sonnet-b                         r2 [1/1] Land the progress bar on its final              PASS   161.1s  
+sonnet-b                         r3 [1/1] Land the progress bar on its final              PASS    73.7s  
+sonnet-b                         r4 [1/1] Land the progress bar on its final              PASS    66.2s  
+sonnet-b                         r5 [1/1] Land the progress bar on its final              PASS    43.4s  
+                                 -> 5/5
+
+5 attempts -> study/null/click/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Preserve declaration order of help              PASS    26.7s  
+sonnet-b                         r2 [1/1] Preserve declaration order of help              PASS    25.1s  
+sonnet-b                         r3 [1/1] Preserve declaration order of help              PASS    42.4s  
+sonnet-b                         r4 [1/1] Preserve declaration order of help              PASS    25.2s  
+sonnet-b                         r5 [1/1] Preserve declaration order of help              PASS    27.9s  
+                                 -> 5/5
+
+5 attempts -> study/null/click/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] Deprecate `isolated_filesystem` an              PASS    63.2s  
+sonnet-b                         r2 [1/1] Deprecate `isolated_filesystem` an              PASS    62.0s  
+sonnet-b                         r3 [1/1] Deprecate `isolated_filesystem` an              PASS    48.2s  
+sonnet-b                         r4 [1/1] Deprecate `isolated_filesystem` an              PASS    69.4s  
+sonnet-b                         r5 [1/1] Deprecate `isolated_filesystem` an              PASS    36.6s  
+                                 -> 5/5
+
+5 attempts -> study/null/click/sonnet-b.jsonl

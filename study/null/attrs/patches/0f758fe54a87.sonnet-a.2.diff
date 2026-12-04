@@ -1,0 +1,70 @@
+diff --git a/src/attr/_make.py b/src/attr/_make.py
+index 4b32d6a..8db71e0 100644
+--- a/src/attr/_make.py
++++ b/src/attr/_make.py
+@@ -2581,7 +2581,7 @@ class Attribute:
+             False,
+             ca.metadata,
+             type,
+-            ca.converter,
++            ca._converter,
+             kw_only if ca.kw_only is None else ca.kw_only,
+             ca.eq,
+             ca.eq_key,
+@@ -2703,10 +2703,10 @@ class _CountingAttr:
+     """
+ 
+     __slots__ = (
++        "_converter",
+         "_default",
+         "_validator",
+         "alias",
+-        "converter",
+         "counter",
+         "eq",
+         "eq_key",
+@@ -2794,7 +2794,7 @@ class _CountingAttr:
+         self.counter = _CountingAttr.cls_counter
+         self._default = default
+         self._validator = validator
+-        self.converter = converter
++        self._converter = converter
+         self.repr = repr
+         self.eq = eq
+         self.eq_key = eq_key
+@@ -2840,6 +2840,35 @@ class _CountingAttr:
+ 
+         return meth
+ 
++    def converter(self, meth):
++        """
++        Decorator that adds *meth* as a converter for this attribute. The
++        decorated method takes the partially initialized instance, the
++        field (as an `Attribute`), and the value to be converted, in that
++        order, and must return the converted value.
++
++        If a converter has already been set, the two are composed using
++        `attrs.converters.pipe`.
++
++        Returns *meth* unchanged.
++
++        .. versionadded:: 25.2.0
++        """
++
++        def wrapped_converter(value, instance, field):
++            return meth(instance, field, value)
++
++        new_converter = Converter(
++            wrapped_converter, takes_self=True, takes_field=True
++        )
++
++        if self._converter is None:
++            self._converter = new_converter
++        else:
++            self._converter = pipe(self._converter, new_converter)
++
++        return meth
++
+ 
+ _CountingAttr = _add_eq(_add_repr(_CountingAttr))
+ 

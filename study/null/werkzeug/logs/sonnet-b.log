@@ -1,0 +1,44 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] validate base64                                 PASS    51.3s  
+sonnet-b                         r2 [1/1] validate base64                                 PASS    35.0s  
+sonnet-b                         r3 [1/1] validate base64                                 PASS    29.1s  
+sonnet-b                         r4 [1/1] validate base64                                 PASS    19.5s  
+sonnet-b                         r5 [1/1] validate base64                                 PASS    26.2s  
+                                 -> 5/5
+
+5 attempts -> study/null/werkzeug/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] disallow range -0                               PASS    39.5s  
+sonnet-b                         r2 [1/1] disallow range -0                               PASS    38.5s  
+sonnet-b                         r3 [1/1] disallow range -0                               PASS    46.8s  
+sonnet-b                         r4 [1/1] disallow range -0                               PASS    32.3s  
+sonnet-b                         r5 [1/1] disallow range -0                               PASS    40.8s  
+                                 -> 5/5
+
+5 attempts -> study/null/werkzeug/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] deprecate autocorrect_location_hea              PASS    97.1s  
+sonnet-b                         r2 [1/1] deprecate autocorrect_location_hea              PASS   238.0s  
+sonnet-b                         r3 [1/1] deprecate autocorrect_location_hea              PASS   173.8s  
+sonnet-b                         r4 [1/1] deprecate autocorrect_location_hea              PASS   218.2s  
+sonnet-b                         r5 [1/1] deprecate autocorrect_location_hea              PASS   232.8s  
+                                 -> 5/5
+
+5 attempts -> study/null/werkzeug/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] sort converter matches numerically              PASS   168.2s  
+sonnet-b                         r2 [1/1] sort converter matches numerically              PASS    42.9s  
+sonnet-b                         r3 [1/1] sort converter matches numerically              PASS    38.1s  
+sonnet-b                         r4 [1/1] sort converter matches numerically              PASS    33.6s  
+sonnet-b                         r5 [1/1] sort converter matches numerically              PASS    47.4s  
+                                 -> 5/5
+
+5 attempts -> study/null/werkzeug/sonnet-b.jsonl

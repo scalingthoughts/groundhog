@@ -1,0 +1,18 @@
+
+Same 4 tasks, two setups
+  sonnet-a  env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch
+  sonnet-b  env GROUNDHOG_ARM=b env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch
+
+  [1/4] Add instance support to attrs.fields() (#152  sonnet-a solved  sonnet-b solved
+  [2/4] Expose converter as a decorator (#1541)       sonnet-a solved  sonnet-b solved
+  [3/4] Fix message passing in frozen errors          sonnet-a solved  sonnet-b solved
+  [4/4] update ruff                                   sonnet-a solved  sonnet-b solved
+
+Verdict
+  sonnet-a solved 100% of attempts, sonnet-b 100%, on 4 tasks with repeats.
+  They solved exactly the same tasks: no difference to find.
+  With 4 tasks × 5 attempts, this run reliably detects only changes of about 99 points or more; smaller ones can hide in it.
+  Cost: unknown, not zero. sonnet-b: 1 of 20 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive.
+  By difficulty: easy sonnet-a 3/3, sonnet-b 3/3; medium sonnet-a 1/1, sonnet-b 1/1
+
+The numbers behind it: study/null/attrs/compare.txt. Patches: study/null/attrs/patches/

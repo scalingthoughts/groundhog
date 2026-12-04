@@ -1,0 +1,49 @@
+diff --git a/rich/cells.py b/rich/cells.py
+index a35065a..f1d8a89 100644
+--- a/rich/cells.py
++++ b/rich/cells.py
+@@ -182,11 +182,15 @@ def split_graphemes(
+     while index < codepoint_count:
+         if (character := text[index]) in SPECIAL:
+             if character == "\u200d":
+-                # zero width joiner
+-                index += 2
++                # zero width joiner: merges with the following code point (if
++                # any), without measuring its width
++                start_index = index
++                index += 2 if index + 1 < codepoint_count else 1
+                 if spans:
+                     start, _end, cell_length = spans[-1]
+                     spans[-1] = (start, index, cell_length)
++                else:
++                    spans.append((start_index, index, 0))
+             elif last_measured_character:
+                 # variation selector 16
+                 index += 1
+@@ -197,6 +201,15 @@ def split_graphemes(
+                         cell_length += 1
+                         total_width += 1
+                     spans[-1] = (start, index, cell_length)
++            else:
++                # variation selector 16 with nothing preceding it has zero width
++                start_index = index
++                index += 1
++                if spans:
++                    start, _end, cell_length = spans[-1]
++                    spans[-1] = (start, index, cell_length)
++                else:
++                    spans.append((start_index, index, 0))
+             continue
+ 
+         if character_width := get_character_cell_size(character, unicode_version):
+@@ -208,7 +221,9 @@ def split_graphemes(
+             start, _end, cell_length = spans[-1]
+             spans[-1] = (start, index := index + 1, cell_length)
+         else:
+-            index = index + 1
++            # zero width character with nothing preceding it still occupies a span
++            spans.append((index, index + 1, 0))
++            index += 1
+ 
+     return (spans, total_width)
+ 

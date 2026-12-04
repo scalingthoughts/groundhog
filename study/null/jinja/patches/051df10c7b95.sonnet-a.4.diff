@@ -1,0 +1,20 @@
+diff --git a/src/jinja2/parser.py b/src/jinja2/parser.py
+index cefce2d..12c94cf 100644
+--- a/src/jinja2/parser.py
++++ b/src/jinja2/parser.py
+@@ -312,9 +312,12 @@ class Parser:
+         # by asserting that the body, if not empty, is just TemplateData nodes
+         # with whitespace data
+         if node.required and not all(
+-            isinstance(child, nodes.TemplateData) and child.data.isspace()
+-            for body in node.body
+-            for child in body.nodes  # type: ignore
++            isinstance(body_node, nodes.Output)
++            and all(
++                isinstance(child, nodes.TemplateData) and child.data.isspace()
++                for child in body_node.nodes
++            )
++            for body_node in node.body
+         ):
+             self.fail("Required blocks can only contain comments or whitespace")
+ 

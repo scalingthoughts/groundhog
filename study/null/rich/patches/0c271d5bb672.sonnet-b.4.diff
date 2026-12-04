@@ -1,0 +1,15 @@
+diff --git a/rich/_inspect.py b/rich/_inspect.py
+index 27d65ce..052ef5a 100644
+--- a/rich/_inspect.py
++++ b/rich/_inspect.py
+@@ -101,6 +101,10 @@ class Inspect(JupyterMixin):
+         signature_text = self.highlighter(_signature)
+ 
+         qualname = name or getattr(obj, "__qualname__", name)
++        if not isinstance(qualname, str):
++            # If the object has a __qualname__ attribute that isn't a string
++            # (e.g. a class with "__qualname__" in __slots__), fall back to name.
++            qualname = name
+ 
+         # If obj is a module, there may be classes (which are callable) to display
+         if inspect.isclass(obj):

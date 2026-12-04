@@ -1,0 +1,34 @@
+
+              PASS RATE            95% CI
+sonnet-a          100%        51% – 100%
+sonnet-b          100%        51% – 100%
+
+change             +0%   over 4 shared tasks
+
+PAIRED TEST (exact sign-flip test on per-task solve rates)
+  sonnet-a: 100% of attempts, sonnet-b: 100%; 0 of 4 tasks differ
+  (the pass rates above are majority votes per task)
+
+  identical on every task — nothing to test
+  With 4 tasks × 5 attempts, this run reliably detects only changes of about 99 points or more; smaller ones can hide in it.
+
+HOW THEY WORKED  per attempt, shared tasks only
+                              sonnet-a    sonnet-b
+target tests passed               100%        100%
+broke passing tests                 0%          0%
+edited a test                       0%          0%
+harness error/timeout               0%          0%
+median time                        61s         62s
+median files touched                 1           1
+  Tool-call figures are recorded by the built-in loop only; external agents' calls are not visible to the harness.
+
+COST AND TIME  shared tasks only
+                              sonnet-a    sonnet-b
+total cost                       $4.23       $4.08
+cost per solved task             $0.21       $0.20
+median time                        61s         62s
+p90 time                          116s        105s
+input tokens                     8.25M       7.87M
+output tokens                    0.08M       0.08M
+  Same tasks solved; sonnet-b at about the same cost per solve ($0.21 vs $0.20).
+

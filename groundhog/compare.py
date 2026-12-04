@@ -382,7 +382,10 @@ def main() -> int:
                else "a bootstrap over tasks that keeps each task's repeats together")
         print(f"  {DIM}Interval: {how}.{RESET}")
 
-    note = result.power_note()
+    # With repeats the sign-flip line above already says how many tasks differ,
+    # and the power lines below say what the run could see; the majority-vote
+    # count would contradict the first.
+    note = None if effect.repeats else result.power_note()
     if note:
         print(f"\n  {DIM}{note}{RESET}")
     reach = power(a, b, effect)

@@ -1,0 +1,44 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Add instance support to attrs.fiel              PASS    54.3s  
+sonnet-a                         r2 [1/1] Add instance support to attrs.fiel              PASS    69.7s  
+sonnet-a                         r3 [1/1] Add instance support to attrs.fiel              PASS    71.6s  
+sonnet-a                         r4 [1/1] Add instance support to attrs.fiel              PASS    75.4s  
+sonnet-a                         r5 [1/1] Add instance support to attrs.fiel              PASS    68.9s  
+                                 -> 5/5
+
+5 attempts -> study/null/attrs/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Expose converter as a decorator (#              PASS   215.5s  
+sonnet-a                         r2 [1/1] Expose converter as a decorator (#              PASS   185.8s  
+sonnet-a                         r3 [1/1] Expose converter as a decorator (#              PASS   223.3s  
+sonnet-a                         r4 [1/1] Expose converter as a decorator (#              PASS   246.1s  
+sonnet-a                         r5 [1/1] Expose converter as a decorator (#              PASS   217.7s  
+                                 -> 5/5
+
+5 attempts -> study/null/attrs/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Fix message passing in frozen erro              PASS    70.6s  
+sonnet-a                         r2 [1/1] Fix message passing in frozen erro              PASS   218.0s  
+sonnet-a                         r3 [1/1] Fix message passing in frozen erro              PASS    73.3s  
+sonnet-a                         r4 [1/1] Fix message passing in frozen erro              PASS    79.9s  
+sonnet-a                         r5 [1/1] Fix message passing in frozen erro              PASS    72.6s  
+                                 -> 5/5
+
+5 attempts -> study/null/attrs/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] update ruff                                     PASS    27.7s  
+sonnet-a                         r2 [1/1] update ruff                                     PASS    33.5s  
+sonnet-a                         r3 [1/1] update ruff                                     PASS    33.3s  
+sonnet-a                         r4 [1/1] update ruff                                     PASS    34.0s  
+sonnet-a                         r5 [1/1] update ruff                                     PASS    27.7s  
+                                 -> 5/5
+
+5 attempts -> study/null/attrs/sonnet-a.jsonl

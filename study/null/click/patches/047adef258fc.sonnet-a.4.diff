@@ -1,0 +1,28 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index f29dc46..7d99b60 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1176,11 +1176,19 @@ class Command:
+ 
+     def get_help_option_names(self, ctx: Context) -> list[str]:
+         """Returns the names for the help option."""
+-        all_names = set(ctx.help_option_names)
++        taken_names: set[str] = set()
+         for param in self.params:
+-            all_names.difference_update(param.opts)
+-            all_names.difference_update(param.secondary_opts)
+-        return list(all_names)
++            taken_names.update(param.opts)
++            taken_names.update(param.secondary_opts)
++
++        seen: set[str] = set()
++        all_names: list[str] = []
++        for name in ctx.help_option_names:
++            if name in taken_names or name in seen:
++                continue
++            seen.add(name)
++            all_names.append(name)
++        return all_names
+ 
+     def get_help_option(self, ctx: Context) -> Option | None:
+         """Returns the help option object.

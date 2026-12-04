@@ -1,0 +1,24 @@
+diff --git a/src/marshmallow/validate.py b/src/marshmallow/validate.py
+index 98e181a..c6df064 100644
+--- a/src/marshmallow/validate.py
++++ b/src/marshmallow/validate.py
+@@ -221,6 +221,19 @@ class URL(Validator):
+             if scheme not in self.schemes:
+                 raise ValidationError(message)
+ 
++            # file URLs may omit the host entirely (e.g. file:///tmp/foo),
++            # which the generic authority regex below doesn't allow for,
++            # since an empty host there would also wrongly accept things
++            # like "http:///example.com/".
++            if self.absolute and scheme == "file":
++                authority_and_path = value[len(scheme) + 3 :]
++                if authority_and_path.startswith("/") and not authority_and_path.startswith(
++                    "//"
++                ):
++                    if re.fullmatch(r"/\S*", authority_and_path):
++                        return value
++                    raise ValidationError(message)
++
+         regex = self._regex(
+             relative=self.relative, absolute=self.absolute, require_tld=self.require_tld
+         )

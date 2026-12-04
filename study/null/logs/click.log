@@ -1,0 +1,24 @@
+
+Same 8 tasks, two setups
+  sonnet-a  env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch
+  sonnet-b  env GROUNDHOG_ARM=b env -i HOME="$HOME" PATH="$PATH" USER="$USER" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch
+
+  [1/8] Fix race condition on `KeyboardInterrupt` ar  sonnet-a solved  sonnet-b solved
+  [2/8] Fix `copy`, `deepcopy` and `pickle` of `Sent  sonnet-a solved  sonnet-b solved
+  [3/8] Forwards all user's parameters set in `PAGER  sonnet-a solved  sonnet-b solved
+  [4/8] Refactor pager stream handling; drop text/bi  sonnet-a failed  sonnet-b solved
+  [5/8] Close the pager temp file before unlinking i  sonnet-a solved  sonnet-b solved
+  [6/8] Land the progress bar on its final position   sonnet-a solved  sonnet-b solved
+  [7/8] Preserve declaration order of help option na  sonnet-a solved  sonnet-b solved
+  [8/8] Deprecate `isolated_filesystem` and document  sonnet-a solved  sonnet-b solved
+
+Verdict
+  sonnet-a solved 98% of attempts, sonnet-b 100%, on 8 tasks with repeats.
+  No clear difference: the solve rate changed on 1 of 8 tasks, which can't be told apart from luck. More tasks or --repeats would settle it.
+  Difference: sonnet-b +3 points against sonnet-a, but the 95% interval, +0 to +10, includes no change.
+  With 8 tasks × 5 attempts, this run reliably detects only changes of about 34 points or more; smaller ones can hide in it.
+  Cost: unknown, not zero. sonnet-a: 1 of 40 attempt(s) timed out before the agent reported its spend, and those are usually the most expensive.
+  Attempts that broke other tests: sonnet-a 1/40, sonnet-b 0/40 (paired p = 1.00).
+  By difficulty: easy sonnet-a 4/4, sonnet-b 4/4; medium sonnet-a 3/3, sonnet-b 3/3; hard sonnet-a 1/1, sonnet-b 1/1
+
+The numbers behind it: study/null/click/compare.txt. Patches: study/null/click/patches/

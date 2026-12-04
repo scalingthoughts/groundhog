@@ -1,0 +1,27 @@
+diff --git a/httpx/_decoders.py b/httpx/_decoders.py
+index 180898c..c2f27a7 100644
+--- a/httpx/_decoders.py
++++ b/httpx/_decoders.py
+@@ -175,9 +175,13 @@ class ZStandardDecoder(ContentDecoder):
+             ) from None
+ 
+         self.decompressor = zstandard.ZstdDecompressor().decompressobj()
++        self.seen_data = False
+ 
+     def decode(self, data: bytes) -> bytes:
+         assert zstandard is not None
++        if not data:
++            return b""
++        self.seen_data = True
+         output = io.BytesIO()
+         try:
+             output.write(self.decompressor.decompress(data))
+@@ -191,7 +195,7 @@ class ZStandardDecoder(ContentDecoder):
+ 
+     def flush(self) -> bytes:
+         ret = self.decompressor.flush()  # note: this is a no-op
+-        if not self.decompressor.eof:
++        if self.seen_data and not self.decompressor.eof:
+             raise DecodingError("Zstandard data is incomplete")  # pragma: no cover
+         return bytes(ret)
+ 

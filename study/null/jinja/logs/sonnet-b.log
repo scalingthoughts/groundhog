@@ -1,0 +1,44 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] test on trio, fix all missing aclo              ERROR  901.6s  agent timed out after 900s
+sonnet-b                         r2 [1/1] test on trio, fix all missing aclo              ERROR  901.4s  agent timed out after 900s
+sonnet-b                         r3 [1/1] test on trio, fix all missing aclo              PASS   512.5s  
+sonnet-b                         r4 [1/1] test on trio, fix all missing aclo              PASS   365.0s  
+sonnet-b                         r5 [1/1] test on trio, fix all missing aclo              ERROR  901.4s  agent timed out after 900s
+                                 -> 2/5
+
+5 attempts -> study/null/jinja/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] attr filter uses env.getattr                    PASS    37.7s  
+sonnet-b                         r2 [1/1] attr filter uses env.getattr                    PASS    52.2s  
+sonnet-b                         r3 [1/1] attr filter uses env.getattr                    PASS    39.3s  
+sonnet-b                         r4 [1/1] attr filter uses env.getattr                    PASS    36.3s  
+sonnet-b                         r5 [1/1] attr filter uses env.getattr                    PASS    52.5s  
+                                 -> 5/5
+
+5 attempts -> study/null/jinja/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] fix check for empty required block              PASS    54.6s  
+sonnet-b                         r2 [1/1] fix check for empty required block              PASS    36.7s  
+sonnet-b                         r3 [1/1] fix check for empty required block              PASS    34.7s  
+sonnet-b                         r4 [1/1] fix check for empty required block              PASS    40.0s  
+sonnet-b                         r5 [1/1] fix check for empty required block              PASS    37.9s  
+                                 -> 5/5
+
+5 attempts -> study/null/jinja/sonnet-b.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-b                         r1 [1/1] make unique filter async-aware                  PASS    49.5s  
+sonnet-b                         r2 [1/1] make unique filter async-aware                  PASS    70.6s  
+sonnet-b                         r3 [1/1] make unique filter async-aware                  PASS   110.0s  
+sonnet-b                         r4 [1/1] make unique filter async-aware                  PASS    48.2s  
+sonnet-b                         r5 [1/1] make unique filter async-aware                  PASS    57.9s  
+                                 -> 5/5
+
+5 attempts -> study/null/jinja/sonnet-b.jsonl

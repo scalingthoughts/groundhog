@@ -1,0 +1,44 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Handle unusual __qualname__ in ins              PASS   105.7s  
+sonnet-a                         r2 [1/1] Handle unusual __qualname__ in ins              PASS    26.3s  
+sonnet-a                         r3 [1/1] Handle unusual __qualname__ in ins              PASS    36.1s  
+sonnet-a                         r4 [1/1] Handle unusual __qualname__ in ins              PASS    42.8s  
+sonnet-a                         r5 [1/1] Handle unusual __qualname__ in ins              PASS   105.4s  
+                                 -> 5/5
+
+5 attempts -> study/null/rich/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] TTY_INTERACTIVE env var                         PASS    51.1s  
+sonnet-a                         r2 [1/1] TTY_INTERACTIVE env var                         PASS    67.0s  
+sonnet-a                         r3 [1/1] TTY_INTERACTIVE env var                         PASS    57.6s  
+sonnet-a                         r4 [1/1] TTY_INTERACTIVE env var                         PASS    31.5s  
+sonnet-a                         r5 [1/1] TTY_INTERACTIVE env var                         PASS    39.1s  
+                                 -> 5/5
+
+5 attempts -> study/null/rich/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] test cases                                      PASS   266.0s  
+sonnet-a                         r2 [1/1] test cases                                      PASS   109.2s  
+sonnet-a                         r3 [1/1] test cases                                      PASS   288.6s  
+sonnet-a                         r4 [1/1] test cases                                      PASS   242.9s  
+sonnet-a                         r5 [1/1] test cases                                      PASS   157.1s  
+                                 -> 5/5
+
+5 attempts -> study/null/rich/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] empty live                                      PASS    83.1s  
+sonnet-a                         r2 [1/1] empty live                                      PASS    96.5s  
+sonnet-a                         r3 [1/1] empty live                                      PASS   115.1s  
+sonnet-a                         r4 [1/1] empty live                                      PASS    66.1s  
+sonnet-a                         r5 [1/1] empty live                                      PASS    86.2s  
+                                 -> 5/5
+
+5 attempts -> study/null/rich/sonnet-a.jsonl

@@ -1,0 +1,33 @@
+diff --git a/rich/live.py b/rich/live.py
+index cc3a39b..f03a1fd 100644
+--- a/rich/live.py
++++ b/rich/live.py
+@@ -166,7 +166,11 @@ class Live(JupyterMixin, RenderHook):
+                 finally:
+                     self._disable_redirect_io()
+                     self.console.pop_render_hook()
+-                    if not self._alt_screen and self.console.is_terminal:
++                    if (
++                        not self._alt_screen
++                        and self.console.is_terminal
++                        and self._live_render.shape[1] > 0
++                    ):
+                         self.console.line()
+                     self.console.show_cursor(True)
+                     if self._alt_screen:
+diff --git a/rich/live_render.py b/rich/live_render.py
+index d3da511..61774e3 100644
+--- a/rich/live_render.py
++++ b/rich/live_render.py
+@@ -30,6 +30,11 @@ class LiveRender:
+         self.vertical_overflow = vertical_overflow
+         self._shape: Optional[Tuple[int, int]] = None
+ 
++    @property
++    def shape(self) -> Tuple[int, int]:
++        """Get the size of the last render (width, height), or (0, 0) if it hasn't rendered yet."""
++        return self._shape or (0, 0)
++
+     def set_renderable(self, renderable: RenderableType) -> None:
+         """Set a new renderable.
+ 

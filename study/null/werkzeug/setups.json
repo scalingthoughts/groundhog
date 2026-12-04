@@ -1,0 +1,8 @@
+{
+  "sonnet-a": "env -i HOME=\"$HOME\" PATH=\"$PATH\" USER=\"$USER\" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch",
+  "sonnet-b": "env GROUNDHOG_ARM=b env -i HOME=\"$HOME\" PATH=\"$PATH\" USER=\"$USER\" TERM=dumb claude -p {prompt} --permission-mode bypassPermissions --output-format json --model claude-sonnet-5 --disallowedTools WebFetch WebSearch",
+  "tasks": "study/casestudy/tasks-werkzeug.jsonl",
+  "task_set": "24a7d72e46cceedf",
+  "commit_tests": true,
+  "sandbox": "required"
+}

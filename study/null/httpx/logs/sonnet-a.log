@@ -1,0 +1,88 @@
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Handle empty zstd responses (#3412              PASS    44.0s  
+sonnet-a                         r2 [1/1] Handle empty zstd responses (#3412              PASS    25.0s  
+sonnet-a                         r3 [1/1] Handle empty zstd responses (#3412              PASS    29.2s  
+sonnet-a                         r4 [1/1] Handle empty zstd responses (#3412              PASS    36.8s  
+sonnet-a                         r5 [1/1] Handle empty zstd responses (#3412              PASS    39.8s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] add socks5h proxy support (#3178)               PASS    38.1s  
+sonnet-a                         r2 [1/1] add socks5h proxy support (#3178)               PASS   179.5s  
+sonnet-a                         r3 [1/1] add socks5h proxy support (#3178)               PASS   101.8s  
+sonnet-a                         r4 [1/1] add socks5h proxy support (#3178)               PASS   281.0s  
+sonnet-a                         r5 [1/1] add socks5h proxy support (#3178)               PASS    77.3s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] made dependencies on certifi and h              PASS   302.9s  
+sonnet-a                         r2 [1/1] made dependencies on certifi and h              PASS    97.4s  
+sonnet-a                         r3 [1/1] made dependencies on certifi and h              PASS   143.6s  
+sonnet-a                         r4 [1/1] made dependencies on certifi and h              PASS   180.5s  
+sonnet-a                         r5 [1/1] made dependencies on certifi and h              PASS   371.2s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Just use default `safe=...` charac              PASS    94.4s  
+sonnet-a                         r2 [1/1] Just use default `safe=...` charac              PASS    63.0s  
+sonnet-a                         r3 [1/1] Just use default `safe=...` charac              PASS    62.4s  
+sonnet-a                         r4 [1/1] Just use default `safe=...` charac              PASS    94.4s  
+sonnet-a                         r5 [1/1] Just use default `safe=...` charac              PASS    92.4s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Review urlescape percent-safe set,              PASS   120.1s  
+sonnet-a                         r2 [1/1] Review urlescape percent-safe set,              PASS   197.2s  
+sonnet-a                         r3 [1/1] Review urlescape percent-safe set,              PASS   901.5s  agent timed out after 900s
+sonnet-a                         r4 [1/1] Review urlescape percent-safe set,              PASS   191.5s  
+sonnet-a                         r5 [1/1] Review urlescape percent-safe set,              PASS   103.2s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Review URL percent escaping sets,               PASS   210.8s  
+sonnet-a                         r2 [1/1] Review URL percent escaping sets,               PASS    90.6s  
+sonnet-a                         r3 [1/1] Review URL percent escaping sets,               PASS    83.2s  
+sonnet-a                         r4 [1/1] Review URL percent escaping sets,               PASS   158.5s  
+sonnet-a                         r5 [1/1] Review URL percent escaping sets,               PASS   150.4s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Ensure JSON representation is comp              PASS    36.1s  
+sonnet-a                         r2 [1/1] Ensure JSON representation is comp              PASS    33.1s  
+sonnet-a                         r3 [1/1] Ensure JSON representation is comp              PASS    35.6s  
+sonnet-a                         r4 [1/1] Ensure JSON representation is comp              PASS    39.4s  
+sonnet-a                         r5 [1/1] Ensure JSON representation is comp              PASS    31.9s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-a.jsonl
+1 models x 1 tasks x 5 repeats = 5 attempts
+resuming: 0 already recorded, 5 to run
+
+sonnet-a                         r1 [1/1] Improve InvalidURL error message.               PASS    35.2s  
+sonnet-a                         r2 [1/1] Improve InvalidURL error message.               PASS    50.2s  
+sonnet-a                         r3 [1/1] Improve InvalidURL error message.               PASS    23.4s  
+sonnet-a                         r4 [1/1] Improve InvalidURL error message.               PASS    34.6s  
+sonnet-a                         r5 [1/1] Improve InvalidURL error message.               PASS    33.8s  
+                                 -> 5/5
+
+5 attempts -> study/null/httpx/sonnet-a.jsonl

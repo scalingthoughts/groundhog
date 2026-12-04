@@ -1,0 +1,22 @@
+diff --git a/rich/live.py b/rich/live.py
+index cc3a39b..3621b42 100644
+--- a/rich/live.py
++++ b/rich/live.py
+@@ -166,7 +166,16 @@ class Live(JupyterMixin, RenderHook):
+                 finally:
+                     self._disable_redirect_io()
+                     self.console.pop_render_hook()
+-                    if not self._alt_screen and self.console.is_terminal:
++                    rendered_height = (
++                        self._live_render._shape[1]
++                        if self._live_render._shape is not None
++                        else 0
++                    )
++                    if (
++                        not self._alt_screen
++                        and self.console.is_terminal
++                        and rendered_height
++                    ):
+                         self.console.line()
+                     self.console.show_cursor(True)
+                     if self._alt_screen:

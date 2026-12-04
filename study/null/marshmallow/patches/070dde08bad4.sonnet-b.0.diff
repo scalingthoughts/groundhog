@@ -1,0 +1,27 @@
+diff --git a/src/marshmallow/fields.py b/src/marshmallow/fields.py
+index b081b4b..cbab50f 100644
+--- a/src/marshmallow/fields.py
++++ b/src/marshmallow/fields.py
+@@ -2074,11 +2074,22 @@ class Constant(Field[_ContantT]):
+     _CHECK_ATTRIBUTE = False
+ 
+     def __init__(self, constant: _ContantT, **kwargs: Unpack[_BaseFieldKwargs]):
++        required = kwargs.pop("required", False)
+         kwargs["load_default"] = constant
+         kwargs["dump_default"] = constant
+         super().__init__(**kwargs)
++        # A Constant field always has a value, so the usual conflict between
++        # `required` and `load_default` doesn't apply; set it after the
++        # parent's validation instead of passing it through.
++        self.required = required
+         self.constant = constant
+ 
++    def _validate_missing(self, value) -> None:
++        # The field always deserializes to the constant, so a missing value
++        # is never actually "missing" and should not raise, even if required.
++        if value is None and not self.allow_none:
++            raise self.make_error("null")
++
+     def _serialize(self, value, *args, **kwargs) -> _ContantT:
+         return self.constant
+ 

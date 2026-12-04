@@ -1,0 +1,52 @@
+diff --git a/rich/cells.py b/rich/cells.py
+index a35065a..09eac73 100644
+--- a/rich/cells.py
++++ b/rich/cells.py
+@@ -182,13 +182,16 @@ def split_graphemes(
+     while index < codepoint_count:
+         if (character := text[index]) in SPECIAL:
+             if character == "\u200d":
+-                # zero width joiner
+-                index += 2
++                # zero width joiner, merges with the following character (if any)
++                start = index
++                index = min(index + 2, codepoint_count)
+                 if spans:
+-                    start, _end, cell_length = spans[-1]
+-                    spans[-1] = (start, index, cell_length)
++                    span_start, _end, cell_length = spans[-1]
++                    spans[-1] = (span_start, index, cell_length)
++                else:
++                    spans.append((start, index, 0))
+             elif last_measured_character:
+-                # variation selector 16
++                # variation selector 16, modifies the previous character
+                 index += 1
+                 if spans:
+                     start, _end, cell_length = spans[-1]
+@@ -197,6 +200,15 @@ def split_graphemes(
+                         cell_length += 1
+                         total_width += 1
+                     spans[-1] = (start, index, cell_length)
++            else:
++                # standalone special character with nothing to modify, zero width
++                start = index
++                index += 1
++                if spans:
++                    span_start, _end, cell_length = spans[-1]
++                    spans[-1] = (span_start, index, cell_length)
++                else:
++                    spans.append((start, index, 0))
+             continue
+ 
+         if character_width := get_character_cell_size(character, unicode_version):
+@@ -208,7 +220,8 @@ def split_graphemes(
+             start, _end, cell_length = spans[-1]
+             spans[-1] = (start, index := index + 1, cell_length)
+         else:
+-            index = index + 1
++            # zero width character with nothing prior, zero width span on its own
++            spans.append((index, index := index + 1, 0))
+ 
+     return (spans, total_width)
+ 

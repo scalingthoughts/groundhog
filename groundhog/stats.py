@@ -70,7 +70,7 @@ class Comparison:
             return None
         if self.discordant < 10:
             return (
-                f"Only {self.discordant} tasks differ between the conditions. "
+                f"Only {self.discordant} task{'s differ' if self.discordant != 1 else ' differs'} between the conditions. "
                 "That is too few to detect anything but a very large effect — "
                 "treat a null result here as 'we do not know', not 'no difference'."
             )

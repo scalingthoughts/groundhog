@@ -1,0 +1,28 @@
+diff --git a/src/click/testing.py b/src/click/testing.py
+index 19fae4a..07df887 100644
+--- a/src/click/testing.py
++++ b/src/click/testing.py
+@@ -753,7 +753,23 @@ class CliRunner:
+ 
+         .. versionchanged:: 8.0
+             Added the ``temp_dir`` parameter.
++
++        .. deprecated:: 8.2
++            Will be removed in Click 9.0. Create a temporary directory
++            (for example with :func:`tempfile.TemporaryDirectory`) and
++            pass absolute paths to the command instead. Changing the
++            working directory is not thread-safe.
+         """
++        import warnings
++
++        warnings.warn(
++            "'isolated_filesystem' is deprecated and will be removed in"
++            " Click 9.0. Create a temporary directory and pass absolute"
++            " paths to the command instead.",
++            DeprecationWarning,
++            stacklevel=2,
++        )
++
+         cwd = os.getcwd()
+         dt = tempfile.mkdtemp(dir=temp_dir)
+         os.chdir(dt)

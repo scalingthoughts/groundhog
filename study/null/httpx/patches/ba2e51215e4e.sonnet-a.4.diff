@@ -1,0 +1,44 @@
+diff --git a/httpx/_urlparse.py b/httpx/_urlparse.py
+index 25bf7f9..fd5d223 100644
+--- a/httpx/_urlparse.py
++++ b/httpx/_urlparse.py
+@@ -526,6 +526,18 @@ def quote(string: str, safe: str = "/") -> str:
+     return "".join(parts)
+ 
+ 
++def form_encoded(string: str, safe: str = "/:?") -> str:
++    """
++    Use form-encoding to quote a string, matching browser form behaviour.
++
++    Existing '%xx' escape sequences are not treated specially, and are
++    always re-escaped, to match browser form behaviour.
++
++    Spaces are escaped as '+', rather than '%20'.
++    """
++    return percent_encoded(string, safe=safe).replace("%20", "+")
++
++
+ def urlencode(items: list[tuple[str, str]]) -> str:
+     """
+     We can use a much simpler version of the stdlib urlencode here because
+@@ -533,8 +545,8 @@ def urlencode(items: list[tuple[str, str]]) -> str:
+ 
+     https://github.com/python/cpython/blob/b2f7b2ef0b5421e01efb8c7bee2ef95d3bab77eb/Lib/urllib/parse.py#L926
+ 
+-    Note that we use '%20' encoding for spaces. and '%2F  for '/'.
+-    This is slightly different than `requests`, but is the behaviour that browsers use.
++    Note that we use '+' encoding for spaces, and leave '/', ':', and '?'
++    unescaped. This matches the behaviour of browser forms.
+ 
+     See
+     - https://github.com/encode/httpx/issues/2536
+@@ -542,8 +554,5 @@ def urlencode(items: list[tuple[str, str]]) -> str:
+     - https://docs.python.org/3/library/urllib.parse.html#urllib.parse.urlencode
+     """
+     return "&".join(
+-        [
+-            percent_encoded(k, safe="") + "=" + percent_encoded(v, safe="")
+-            for k, v in items
+-        ]
++        [form_encoded(k) + "=" + form_encoded(v) for k, v in items]
+     )

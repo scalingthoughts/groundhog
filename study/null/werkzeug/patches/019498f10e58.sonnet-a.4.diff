@@ -1,0 +1,36 @@
+diff --git a/src/werkzeug/wrappers/response.py b/src/werkzeug/wrappers/response.py
+index bfe56f9..1649b96 100644
+--- a/src/werkzeug/wrappers/response.py
++++ b/src/werkzeug/wrappers/response.py
+@@ -2,6 +2,7 @@ from __future__ import annotations
+ 
+ import json
+ import typing as t
++import warnings
+ from http import HTTPStatus
+ from urllib.parse import urljoin
+ 
+@@ -119,6 +120,10 @@ class Response(_SansIOResponse):
+     #: If a redirect ``Location`` header is a relative URL, make it an
+     #: absolute URL, including scheme and domain.
+     #:
++    #: .. deprecated:: 2.1
++    #:     Will be removed in Werkzeug 2.2. Enabling this is not
++    #:     recommended.
++    #:
+     #: .. versionchanged:: 2.1
+     #:     This is disabled by default, so responses will send relative
+     #:     redirects.
+@@ -481,6 +486,12 @@ class Response(_SansIOResponse):
+             location = iri_to_uri(location)
+ 
+             if self.autocorrect_location_header:
++                warnings.warn(
++                    "'autocorrect_location_header' is deprecated and will be"
++                    " removed in Werkzeug 2.2. Set it to 'False' instead.",
++                    DeprecationWarning,
++                    stacklevel=2,
++                )
+                 # Make the location header an absolute URL.
+                 current_url = get_current_url(environ, strip_querystring=True)
+                 current_url = iri_to_uri(current_url)

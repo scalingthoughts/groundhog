@@ -1,0 +1,25 @@
+diff --git a/src/werkzeug/routing/matcher.py b/src/werkzeug/routing/matcher.py
+index 5c9c52d..a263396 100644
+--- a/src/werkzeug/routing/matcher.py
++++ b/src/werkzeug/routing/matcher.py
+@@ -137,13 +137,14 @@ class StateMachineMatcher:
+                             remaining = [""]
+ 
+                     converter_groups = sorted(
+-                        match.groupdict().items(), key=lambda entry: entry[0]
++                        (
++                            entry
++                            for entry in match.groupdict().items()
++                            if entry[0].startswith("__werkzeug_")
++                        ),
++                        key=lambda entry: int(entry[0][len("__werkzeug_") :]),
+                     )
+-                    groups = [
+-                        value
+-                        for key, value in converter_groups
+-                        if key.startswith("__werkzeug_")
+-                    ]
++                    groups = [value for key, value in converter_groups]
+                     rv = _match(new_state, remaining, values + groups)
+                     if rv is not None:
+                         return rv
