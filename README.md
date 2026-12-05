@@ -625,4 +625,4 @@ repositories and time windows, so a number without them is not reproducible.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Diffs and excerpts from the seven projects used as test subjects keep their own MIT and BSD licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

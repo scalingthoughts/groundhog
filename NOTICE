@@ -3,3 +3,7 @@ Copyright 2026 Abhinav Shankaranarayanan Venkataraman
 
 This product includes software developed by the Groundhog project
 (https://github.com/scalingthoughts/groundhog).
+
+The study/ folder includes material from attrs, click, httpx, Jinja,
+marshmallow, Rich and Werkzeug under their own MIT and BSD-3-Clause
+licenses. See THIRD_PARTY_NOTICES.md.
